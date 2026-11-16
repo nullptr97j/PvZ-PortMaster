@@ -146,6 +146,16 @@ void WidgetManager::DoMouseUps()
 	}
 }
 
+void WidgetManager::VirtualMouseMove(int x, int y)
+{
+    // Clamp to screen
+    x = std::clamp(x, 0, mWidth - 1);
+    y = std::clamp(y, 0, mHeight - 1);
+
+    // Go through the same path as a real mouse move
+    MouseMove(x, y);
+}
+
 void WidgetManager::DeferOverlay(Widget* theWidget, int thePriority)
 {
 	mDeferredOverlayWidgets.push_back(std::pair<Widget*, int>(theWidget, thePriority));

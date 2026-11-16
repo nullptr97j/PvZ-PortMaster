@@ -145,6 +145,8 @@ public:
 	bool					KeyDown(KeyCode key);
 	bool					KeyUp(KeyCode key);
 
+	void 					VirtualMouseMove(int x, int y);
+
 	bool					IsLeftButtonDown();
 	bool					IsMiddleButtonDown();
 	bool					IsRightButtonDown();
