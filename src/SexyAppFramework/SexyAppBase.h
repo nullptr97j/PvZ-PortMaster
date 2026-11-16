@@ -27,6 +27,7 @@
 
 #include "Common.h"
 #include <SDL3/SDL.h>
+#include "misc/KeyCodes.h"
 #include "misc/Rect.h"
 #include "graphics/Color.h"
 #include "widget/ButtonListener.h"
@@ -71,6 +72,23 @@ public:
 	Widget*					mWidget;
 };
 
+struct PadButtonState {
+	bool mIsPressed = false;
+	bool mIsRepeating = false;
+	float mHoldTimer = 0.0f;
+};
+
+struct GamepadState {
+	PadButtonState mButtonStates[Sexy::PAD_BUTTON_COUNT];
+
+	inline PadButtonState* Get(KeyCode keycode) {
+		if (keycode >= (int)KEYCODE_PAD_A && keycode <= KEYCODE_PAD_DOWN) {
+			int idx = keycode-(int)KEYCODE_PAD_A;
+			return &mButtonStates[idx];
+		}
+		return nullptr;
+	}
+};
 
 typedef std::list<WidgetSafeDeleteInfo> WidgetSafeDeleteList;
 typedef std::set<MemoryImage*> MemoryImageSet;
@@ -359,9 +377,22 @@ public:
 	StringStringVectorMap	mStringVectorProperties;
 	std::unique_ptr<ResourceManager>	mResourceManager;
 
+	bool  					mControllerMode = false;
+	float 					mJoyX = 0.0f, mJoyY = 0.0f;
+	float 					mDPadX = 0.0f, mDPadY = 0.0f;
+
+	bool 					mForceSmoothDPadOnLawn = false;
+    float 					mControllerSensitivity = 1.0f;
+	bool 					mFastForwardKeybind = false;
+
+	bool 					mIsPortmaster;
+	GamepadState  			mGamepadState;
+
 protected:
 	void					RehupFocus();
 	void					ClearKeysDown();
+	void 					UpdateControllerRepeats(float dt);
+
 	bool					ProcessDeferredMessages(bool singleMessage);
 	void					UpdateFTimeAcc();
 	virtual bool			Process(bool allowSleep = true);
@@ -625,6 +656,9 @@ public:
 	void					ClearUpdateBacklog(bool relaxForASecond = false);
 	bool					IsScreenSaver();
 	virtual bool			AppCanRestore();
+
+	// Controller methods
+	virtual void 			SetControllerMode(bool enabled);
 };
 
 extern SexyAppBase* gSexyAppBase;

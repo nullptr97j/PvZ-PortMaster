@@ -122,9 +122,33 @@ namespace Sexy
 	KEYCODE_F24           = 0x87,
 	KEYCODE_NUMLOCK       = 0x90,
 	KEYCODE_SCROLL        = 0x91,
+
+	KEYCODE_PAD_A      = 0xA0,
+	KEYCODE_PAD_B      = 0xA1,
+	KEYCODE_PAD_X      = 0xA2,
+	KEYCODE_PAD_Y      = 0xA3,
+
+	KEYCODE_PAD_L1      = 0xA4,
+	KEYCODE_PAD_L2      = 0xA5,
+	KEYCODE_PAD_L3      = 0xA6,
+
+	KEYCODE_PAD_R1      = 0xA7,
+	KEYCODE_PAD_R2      = 0xA8,
+	KEYCODE_PAD_R3      = 0xA9,
+
+	KEYCODE_PAD_START   = 0xAA,
+	KEYCODE_PAD_BACK    = 0xAB,
+
+	KEYCODE_PAD_LEFT   = 0xAC,
+	KEYCODE_PAD_RIGHT  = 0xAD,
+	KEYCODE_PAD_UP     = 0xAE,
+	KEYCODE_PAD_DOWN   = 0xAF,
+	
 	KEYCODE_ASCIIBEGIN2	  = 0xB3, //ASCII + 0x80
-	KEYCODE_ASCIIEND2	  = 0xE0
+	KEYCODE_ASCIIEND2	  = 0xE
 };
+
+constexpr int PAD_BUTTON_COUNT = KEYCODE_PAD_DOWN - KEYCODE_PAD_A + 1;
 
 KeyCode	GetKeyCodeFromName(const std::string& theKeyName);
 const std::string GetKeyNameFromCode(const KeyCode& theKeyCode);

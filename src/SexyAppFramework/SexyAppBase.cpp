@@ -1070,6 +1070,10 @@ void SexyAppBase::WriteToRegistry()
 	RegistryWriteInteger("CustomCursors", mCustomCursorsEnabled ? 1 : 0);
 	RegistryWriteInteger("InProgress", 0);
 	RegistryWriteBoolean("WaitForVSync", mWaitForVSync);
+
+	RegistryWriteInteger("ControllerSensitivity", static_cast<int>(mControllerSensitivity * 100.0f));
+    RegistryWriteBoolean("ControllerSmoothDpad", mForceSmoothDPadOnLawn);
+    RegistryWriteBoolean("FastForwardKeybind", mFastForwardKeybind);
 }
 
 bool SexyAppBase::RegistryEraseKey(const std::string& _theKeyName)
@@ -1337,6 +1341,19 @@ void SexyAppBase::ReadFromRegistry()
 
 	if (!IsScreenSaver())
 		RegistryWriteInteger("InProgress", 1);
+
+	int sensInt = 100; 
+    mForceSmoothDPadOnLawn = false;
+    mFastForwardKeybind = false;
+
+    // Read values back using the high-level wrappers safely!
+    if (RegistryReadInteger("ControllerSensitivity", &sensInt))
+    {
+        mControllerSensitivity = static_cast<float>(sensInt) / 100.0f;
+    }
+    
+    RegistryReadBoolean("ControllerSmoothDpad", &mForceSmoothDPadOnLawn);
+    RegistryReadBoolean("FastForwardKeybind", &mFastForwardKeybind);
 }
 
 bool SexyAppBase::WriteBytesToFile(const std::string& theFileName, const void *theData, unsigned long theDataLen)
@@ -4199,4 +4216,8 @@ void SexyAppBase::CleanSharedImages()
 
 	for (GLImage* img : imagesToDelete)
 		delete img;
+}
+
+void SexyAppBase::SetControllerMode(bool enabled) {
+    (void)enabled; // Suppress unused parameter warning
 }
