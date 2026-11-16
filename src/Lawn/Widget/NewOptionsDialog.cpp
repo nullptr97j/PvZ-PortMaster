@@ -28,8 +28,10 @@
 #include "../System/Music.h"
 #include "../../Resources.h"
 #include "NewOptionsDialog.h"
+#include <iostream>
 #include "../../ConstEnums.h"
 #include "../../PvzpLib/PvzpFoley.h"
+#include "Lawn/Widget/PadSettingsDialog.h"
 #include "widget/Slider.h"
 #include "widget/Checkbox.h"
 #include "../../PvzpLib/PvzpStringFile.h"
@@ -77,6 +79,8 @@ NewOptionsDialog::NewOptionsDialog(LawnApp* theApp, bool theFromGameSelector) :
 	mFullscreenCheckbox = MakeNewCheckbox(NewOptionsDialog::NewOptionsDialog_Fullscreen, this, !theApp->mIsWindowed);
 	mHardwareAccelerationCheckbox = MakeNewCheckbox(NewOptionsDialog::NewOptionsDialog_HardwareAcceleration, this, theApp->Is3DAccelerated());
 
+	mPadSettingsButton = std::make_unique<Sexy::ButtonWidget>(NewOptionsDialog_PadSettings, this);
+
 	if (mFromGameSelector)
 	{
 		mRestartButton->SetVisible(false);
@@ -120,7 +124,14 @@ int NewOptionsDialog::GetPreferredHeight([[maybe_unused]] int theWidth)
 
 void NewOptionsDialog::AddedToManager(Sexy::WidgetManager* theWidgetManager)
 {
-	Dialog::AddedToManager(theWidgetManager);
+    Dialog::AddedToManager(theWidgetManager);
+    
+    // Set the controller icon if it was successfully loaded
+    if (Sexy::IMAGE_CONTROLLER_ICON) {
+        mPadSettingsButton->mButtonImage = Sexy::IMAGE_CONTROLLER_ICON;
+    }
+    
+    AddWidget(mPadSettingsButton.get());
 	AddWidget(mAlmanacButton.get());
 	AddWidget(mRestartButton.get());
 	AddWidget(mBackToMainButton.get());
@@ -133,7 +144,9 @@ void NewOptionsDialog::AddedToManager(Sexy::WidgetManager* theWidgetManager)
 
 void NewOptionsDialog::RemovedFromManager(Sexy::WidgetManager* theWidgetManager)
 {
-	Dialog::RemovedFromManager(theWidgetManager);
+    Dialog::RemovedFromManager(theWidgetManager);
+    
+    RemoveWidget(mPadSettingsButton.get());
 	RemoveWidget(mAlmanacButton.get());
 	RemoveWidget(mMusicVolumeSlider.get());
 	RemoveWidget(mSfxVolumeSlider.get());
@@ -155,6 +168,7 @@ void NewOptionsDialog::Resize(int theX, int theY, int theWidth, int theHeight)
 	mRestartButton->Resize(mAlmanacButton->mX, mAlmanacButton->mY + 43, 209, 46);
 	mBackToMainButton->Resize(mRestartButton->mX, mRestartButton->mY + 43, 209, 46);
 	mBackToGameButton->Resize(30, 381, mBackToGameButton->mWidth, mBackToGameButton->mHeight);
+    mPadSettingsButton->Resize(270, 288, 44, 32);
 
 	if (mFromGameSelector)
 	{
@@ -243,41 +257,35 @@ void NewOptionsDialog::CheckboxChecked(int theId, bool checked)
 		}
 		break;
 
-	case NewOptionsDialog::NewOptionsDialog_HardwareAcceleration:
-		if (checked)
-		{
-			if (!mApp->Is3DAccelerationSupported())
-			{
-				mHardwareAccelerationCheckbox->SetChecked(false, false);
-				mApp->DoDialog(
-					Dialogs::DIALOG_INFO,
-					true,
-					mApp->GetString("NOT_SUPPORTED", "Not Supported"),
-					mApp->GetString("HARDWARE_ACCELERATION_NOT_SUPPORTED",
-						"Hardware Acceleration cannot be enabled on this computer.\n\n"
-						"Your video card does not\n"
-						"meet the minimum requirements\n"
-						"for this game."),
-					"[DIALOG_BUTTON_OK]",
-					Dialog::BUTTONS_FOOTER
-				);
-			}
-			else if (!mApp->Is3DAccelerationRecommended())
-			{
-				mApp->DoDialog(
-					Dialogs::DIALOG_INFO,
-					true,
-					mApp->GetString("DIALOG_WARNING", "Warning"),
-					mApp->GetString("SLOW_PERFORMANCE",
-						"Your video card may not fully support this feature.\n\n"
-						"If you experience slower performance, please disable Hardware Acceleration."),
-					"[DIALOG_BUTTON_OK]",
-					Dialog::BUTTONS_FOOTER
-				);
-			}
-		}
-		break;
-	}
+    case NewOptionsDialog::NewOptionsDialog_HardwareAcceleration:
+        if (checked) {
+            if (!mApp->Is3DAccelerationSupported()) {
+                mHardwareAccelerationCheckbox->SetChecked(false, false);
+                mApp->DoDialog(
+                    Dialogs::DIALOG_INFO,
+                    true,
+                    mApp->GetString("NOT_SUPPORTED", "Not Supported"),
+                    mApp->GetString("HARDWARE_ACCELERATION_NOT_SUPPORTED",
+                                    "Hardware Acceleration cannot be enabled on this computer.\n\n"
+                                    "Your video card does not\n"
+                                    "meet the minimum requirements\n"
+                                    "for this game."),
+                    "[DIALOG_BUTTON_OK]",
+                    Dialog::BUTTONS_FOOTER);
+            } else if (!mApp->Is3DAccelerationRecommended()) {
+                mApp->DoDialog(
+                    Dialogs::DIALOG_INFO,
+                    true,
+                    mApp->GetString("DIALOG_WARNING", "Warning"),
+                    mApp->GetString("SLOW_PERFORMANCE",
+                                    "Your video card may not fully support this feature.\n\n"
+                                    "If you experience slower performance, please disable Hardware Acceleration."),
+                    "[DIALOG_BUTTON_OK]",
+                    Dialog::BUTTONS_FOOTER);
+            }
+        }
+        break;
+    }
 }
 
 void NewOptionsDialog::KeyDown(Sexy::KeyCode theKey)
@@ -381,9 +389,25 @@ void NewOptionsDialog::ButtonDepress(int theId)
 			}
 		}
 		break;
-	}
 
-	case NewOptionsDialog::NewOptionsDialog_Update:
+        case NewOptionsDialog::NewOptionsDialog_PadSettings:
+            // 1. Allocate the dialog
+            PadSettingsDialog* aCtrlDialog = new PadSettingsDialog(mApp);
+
+            // 2. Center it on the screen
+            int aWidth = IMAGE_OPTIONS_MENUBACK->mWidth;
+            int aHeight = IMAGE_OPTIONS_MENUBACK->mHeight;
+            int aX = (mApp->mWidth - aWidth) / 2;
+            int aY = (mApp->mHeight - aHeight) / 2;
+            aCtrlDialog->Resize(aX, aY, aWidth, aHeight);
+
+            // 3. Add it to the app's dialog stack
+            // (The ID is already handled by the PadSettingsDialog constructor)
+            mApp->AddDialog(aCtrlDialog);
+            break;
+    }
+
+    case NewOptionsDialog::NewOptionsDialog_Update:
 		mApp->CheckForUpdates();
 		break;
 	}
