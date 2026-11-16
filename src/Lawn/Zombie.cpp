@@ -7304,6 +7304,7 @@ void Zombie::DropLoot()
 
 void Zombie::DieWithLoot()
 {
+	mIsTangleKelpTargeted = false;
 	DieNoLoot();
 	DropLoot();
 }
@@ -8408,7 +8409,10 @@ void Zombie::HitIceTrap()
 
 bool Zombie::IsTangleKelpTarget()
 {
-	return mIsTangleKelpTargeted;
+    if (mZombieHeight == ZombieHeight::HEIGHT_DRAGGED_UNDER)
+        return true;
+    
+    return mIsTangleKelpTargeted;
 }
 
 bool Zombie::IsSquashTarget(Plant* theExcept)
