@@ -25,6 +25,7 @@
 #include "ConstEnums.h"
 #include "SexyAppFramework/SexyApp.h"
 #include "PvzpLib/PvzpFoley.h"
+#include "VirtualCursor.h"
 #include <memory>
 
 class Board;
@@ -67,6 +68,32 @@ public:
 public:
 	LevelStats() { Reset(); }
 	inline void						Reset() { mUnusedLawnMowers = 0; }
+};
+
+#define MAX_CLICK_BUFS 4
+
+struct LastClickBuf {
+	int 		   mLastClickX = 0;
+	int 		   mLastClickY = 0;
+	KeyCode		   mKey = KeyCode::KEYCODE_UNKNOWN;
+};
+
+struct ClickBuffers {
+	LastClickBuf mBuffers[MAX_CLICK_BUFS];
+
+	inline LastClickBuf* Get(KeyCode keycode) {
+		if (keycode >= (int)KEYCODE_PAD_A && keycode <= KEYCODE_PAD_Y) {
+			int idx = keycode-(int)KEYCODE_PAD_A;
+			return &mBuffers[idx];
+		}
+		return nullptr;
+	}
+
+	inline void Clear() {
+		for (int i = 0; i < MAX_CLICK_BUFS; i++) {
+			mBuffers[i].mKey = KEYCODE_UNKNOWN;
+		}
+	}
 };
 
 class LawnApp : public SexyApp
@@ -137,9 +164,24 @@ public:
 	bool							mDebugTrialLocked;
 	bool							mMuteSoundsForCutscene;
 
+	bool           mInShop = false;
+	VirtualCursor* mVirtualCursor = nullptr;
+
+	ClickBuffers mClickBuffers;
+
+	// Custom timing for controller repeats
+    std::chrono::high_resolution_clock::time_point mLastFrameTime;
+    float mDeltaTime = 0.01667f;
+
 public:
 	LawnApp();
 	~LawnApp() override;
+
+	void InitTiming();
+    void FakeClick(KeyCode key, int clickX, int clickY);
+    void GotoNextGarden();
+    void InjectImageDescriptor(const std::string& theGroup, const std::string& theId, const std::string& theMemoryKey);
+    virtual void SetControllerMode(bool enabled) override; // Ensure this is declared
 
 	bool							KillNewOptionsDialog();
 	void							GotFocus() override;

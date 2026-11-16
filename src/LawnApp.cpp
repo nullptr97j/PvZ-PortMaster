@@ -24,6 +24,7 @@
 #include <cstdio>
 #include <format>
 #include "LawnApp.h"
+#include "PvzpLib/PvzpCommon.h"
 #include "Resources.h"
 #include "Lawn/LawnCommon.h"
 #include "Lawn/Board.h"
@@ -66,9 +67,14 @@
 #include "Lawn/Widget/NewOptionsDialog.h"
 #include "Lawn/Widget/ZombatarTOS.h"
 #include "Lawn/Widget/SeedChooserScreen.h"
+#include "graphics/Image.h"
+#include "imagelib/ImageLib.h"
 #include "widget/WidgetManager.h"
 #include "misc/ResourceManager.h"
 #include <algorithm>
+#include <iostream>
+#include <memory>
+#include <ostream>
 
 #include "widget/Checkbox.h"
 #include "widget/Dialog.h"
@@ -524,14 +530,12 @@ void LawnApp::KillChallengeScreen()
 
 StoreScreen* LawnApp::ShowStoreScreen()
 {
-	//FinishModelessDialogs();
-	PVZP_ASSERT(!GetDialog(static_cast<int>(Dialogs::DIALOG_STORE)));
-
-	StoreScreen* aStoreScreen = new StoreScreen(this);
-	AddDialog(aStoreScreen);
-	mWidgetManager->SetFocus(aStoreScreen);
-
-	return aStoreScreen;
+    PVZP_ASSERT(!GetDialog(static_cast<int>(Dialogs::DIALOG_STORE)));
+    StoreScreen* aStoreScreen = new StoreScreen(this);
+    AddDialog(aStoreScreen);
+    mWidgetManager->SetFocus(aStoreScreen);
+    mInShop = true;
+    return aStoreScreen;
 }
 
 void LawnApp::KillStoreScreen()
@@ -1173,12 +1177,13 @@ void LawnApp::Init()
 	PvzpLogLn("Started {}", static_cast<uint64_t>(std::time(nullptr)));
 #endif
 	PvzpLogLn("session id: {}", static_cast<long long>(mSessionID));
-
+	
 	if (!mResourceManager->ParseResourcesFile("properties/resources.xml"))
 	{
 		ShowResourceError(true);
 		return;
 	}
+    InjectControllerImages(this);
 
 	if (!PvzpLoadResources("Init"))
 	{
@@ -1208,6 +1213,12 @@ void LawnApp::Init()
 	mTitleScreen->Resize(0, 0, mWidth, mHeight);
 	mWidgetManager->AddWidget(mTitleScreen.get());
 	mWidgetManager->SetFocus(mTitleScreen.get());
+
+	mVirtualCursor = new VirtualCursor(this);
+    mWidgetManager->AddWidget(mVirtualCursor);
+    mWidgetManager->BringToFront(mVirtualCursor);
+
+    InitTiming();
 
 #ifdef PVZ_DEBUG
 	int aDuration = mTimer.GetDuration();
@@ -1256,6 +1267,64 @@ void LawnApp::Init()
 	PvzpLogLn("loading: 'loaderbar' {} ms", aDuration);
 #endif
 	mTimer.Start();
+}
+
+void LawnApp::InitTiming() {
+    mLastFrameTime = std::chrono::high_resolution_clock::now();
+}
+
+void LawnApp::InjectImageDescriptor(const std::string& theGroup, const std::string& theId, const std::string& theMemoryKey)
+{
+    if (!mResourceManager) return;
+
+    std::string resId = "IMAGE_" + theId;
+    
+    // Prevent duplicate injections
+    if (mResourceManager->mImageMap.find(resId) != mResourceManager->mImageMap.end()) {
+        return;
+    }
+
+    auto aRes = std::make_unique<Sexy::ResourceManager::ImageRes>();
+    aRes->mType = Sexy::ResourceManager::ResType_Image;
+    aRes->mId = resId;
+    aRes->mPath = "MEMORY://" + theMemoryKey;
+    aRes->mResGroup = theGroup;
+    aRes->mRows = 1;
+    aRes->mCols = 1;
+    aRes->mFromProgram = false;
+
+    Sexy::ResourceManager::BaseRes* rawPtr = aRes.get();
+    mResourceManager->mImageMap[resId] = std::move(aRes);
+    mResourceManager->mResGroupMap[theGroup].push_back(rawPtr);
+}
+
+void LawnApp::FakeClick(KeyCode key, int clickX, int clickY) {
+    LastClickBuf* buf = mClickBuffers.Get(key);
+    if (buf) {
+        buf->mLastClickX = clickX;
+        buf->mLastClickY = clickY;
+        buf->mKey = key;
+        FakeMouseDown(clickX, clickY);
+    }
+}
+
+void LawnApp::GotoNextGarden() {
+    if (mGameMode == GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN) {
+        mZenGarden->GotoNextGarden();
+    } else if (mBoard && mGameMode == GameMode::GAMEMODE_TREE_OF_WISDOM) {
+        mBoard->mChallenge->TreeOfWisdomNextGarden();
+    }
+    PlaySample(Sexy::SOUND_TAP);
+}
+
+void LawnApp::SetControllerMode(bool enabled) {
+    mControllerMode = enabled;
+
+    if (enabled) {
+        mVirtualCursor->Enable();
+    } else {
+        mVirtualCursor->Disable();
+    }
 }
 
 bool LawnApp::ChangeDirHook(const char* /*theIntendedPath*/)
@@ -1574,7 +1643,7 @@ void LawnApp::UpdateFrames()
 	}
 	else if (gFastMo)
 	{
-		aUpdateCount = 20;
+		aUpdateCount = 2;
 	}
 
 	for (int i = 0; i < aUpdateCount; i++)
@@ -2203,25 +2272,25 @@ bool LawnApp::UpdateAppStep(bool* updated)
 
 bool LawnApp::UpdateApp()
 {
-	if (mCloseRequest)
-	{
+    if (mCloseRequest) {
 		Shutdown();
-		return false;
+        return false;
 	}
 
-	//if (mLoadingThreadCompleted)
-	//{
-	//	LoadingThreadCompleted();
-	//}
+    // === PORTMASTER DELTA TIME CALCULATION ===
+    auto currentFrameTime = std::chrono::high_resolution_clock::now();
+    std::chrono::duration<float> elapsedSeconds = currentFrameTime - mLastFrameTime;
+    mDeltaTime = std::clamp(elapsedSeconds.count(), 0.001f, 0.06667f); // Cap at ~60 FPS
+    mLastFrameTime = currentFrameTime;
+    // =========================================
 
-	bool updated = SexyAppBase::UpdateApp();
+    bool updated = SexyAppBase::UpdateApp();
 
-	//if (mLoadingThreadCompleted && !mExitToTop)
-	//{
-	//	CheckForUpdates();
-	//}
+    // === PORTMASTER CONTROLLER REPEATS ===
+    UpdateControllerRepeats(mDeltaTime);
+    // =====================================
 
-	return updated;
+    return updated;
 }
 
 void LawnApp::CloseRequestAsync()
