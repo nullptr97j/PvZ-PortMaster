@@ -63,6 +63,14 @@ public:
 	time_t                  mNowTime;       // cached per-frame
 	tm                      mNowTM;         // cached per-frame
 
+    // Controller support
+    static constexpr int SELECTION_COOLDOWN = 125;
+    int mSelectionCoolDown = 0;
+
+    bool TryNextGarden(int selectedSeedIndex);
+    void SelectButtonAtIdx(int selectedSeedIndex);
+    void StinkyFeedChocolate();
+
 public:
 	ZenGarden();
 	~ZenGarden();

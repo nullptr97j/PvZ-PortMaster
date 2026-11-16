@@ -23,6 +23,8 @@
 #include <algorithm>
 #include <SDL3/SDL.h>
 #include <format>
+#include <iostream>
+#include "ConstEnums.h"
 #include "ZenGarden.h"
 #include "BoardInclude.h"
 #include "LawnCommon.h"
@@ -1522,6 +1524,9 @@ void Board::InitLevel()
 		mFogOffset = 1065 - LeftFogColumn() * 80;
 	}
 	mChallenge->InitLevel();
+
+    mCellH = StageHas6Rows() ? 96 : 100;
+    mGridSizeY = StageHas6Rows() ? 6 : 5;
 }
 
 Reanimation* Board::CreateRakeReanim(float theRakeX, float theRakeY, int theRenderOrder)
@@ -4254,10 +4259,10 @@ bool Board::MouseHitTest(int x, int y, HitResult* theHitResult)
 	return false;
 }
 
-void Board::PickUpTool(GameObjectType theObjectType)
+bool Board::PickUpTool(GameObjectType theObjectType, bool playBuzzer)
 {
-	if (mPaused || (mApp->mGameScene != GameScenes::SCENE_PLAYING && !mCutScene->IsInShovelTutorial()))
-		return;
+    if (mPaused || (mApp->mGameScene != GameScenes::SCENE_PLAYING && !mCutScene->IsInShovelTutorial()))
+        return false;
 
 	switch (theObjectType)
 	{
@@ -4287,7 +4292,7 @@ void Board::PickUpTool(GameObjectType theObjectType)
 			mCursorObject->mCursorType = CursorType::CURSOR_TYPE_FERTILIZER;
 			mApp->PlayFoley(FoleyType::FOLEY_DROP);
 		}
-		else
+		else if (playBuzzer)
 		{
 			mApp->PlaySample(Sexy::SOUND_BUZZER);
 		}
@@ -4299,7 +4304,7 @@ void Board::PickUpTool(GameObjectType theObjectType)
 			mCursorObject->mCursorType = CursorType::CURSOR_TYPE_BUG_SPRAY;
 			mApp->PlayFoley(FoleyType::FOLEY_DROP);
 		}
-		else
+		else if (playBuzzer)
 		{
 			mApp->PlaySample(Sexy::SOUND_BUZZER);
 		}
@@ -4316,7 +4321,7 @@ void Board::PickUpTool(GameObjectType theObjectType)
 			mCursorObject->mCursorType = CursorType::CURSOR_TYPE_CHOCOLATE;
 			mApp->PlayFoley(FoleyType::FOLEY_DROP);
 		}
-		else
+		else if (playBuzzer)
 		{
 			mApp->PlaySample(Sexy::SOUND_BUZZER);
 		}
@@ -4345,7 +4350,7 @@ void Board::PickUpTool(GameObjectType theObjectType)
 				mCursorObject->mCursorType = CursorType::CURSOR_TYPE_TREE_FOOD;
 				mApp->PlayFoley(FoleyType::FOLEY_DROP);
 			}
-			else
+			else if (playBuzzer)
 			{
 				mApp->PlaySample(Sexy::SOUND_BUZZER);
 			}
@@ -4358,6 +4363,7 @@ void Board::PickUpTool(GameObjectType theObjectType)
 	}
 
 	mCursorObject->mType = SeedType::SEED_NONE;
+    return true;
 }
 
 void Board::MouseDown(int x, int y, int theClickCount)
@@ -5630,7 +5636,12 @@ void Board::SetTutorialState(TutorialState theTutorialState)
 
 void Board::UpdateGame()
 {
-	UpdateGameObjects();
+	mControllerCursorX = mApp->mVirtualCursor->mGridX;
+    mControllerCursorY = mApp->mVirtualCursor->mGridY;
+
+    UpdateGameObjects();
+    AutoCollectNearby();
+    
 	if (StageHasFog() && mFogBlownCountDown > 0)
 	{
 		float aMaxFogOffset = 1065.0f - LeftFogColumn() * 80.0f;
@@ -6850,6 +6861,24 @@ void Board::DrawZenButtons(Graphics* g)
 			}
 		}
 	}
+	if (mApp->mGameMode != GAMEMODE_TREE_OF_WISDOM && mApp->mControllerMode) {
+        int i = 0;
+        for (GameObjectType aTool = GameObjectType::OBJECT_TYPE_WATERING_CAN; aTool <= GameObjectType::OBJECT_TYPE_NEXT_GARDEN; aTool = (GameObjectType)(aTool + 1)) {
+            if (!CanUseGameObject(aTool))
+                continue;
+
+            Rect aButtonRect = GetShovelButtonRect();
+            if (aTool == GameObjectType::OBJECT_TYPE_NEXT_GARDEN) {
+                aButtonRect.mX = 564;
+            } else {
+                GetZenButtonRect(aTool, aButtonRect);
+            }
+
+            if ((i++) == mSelectedSeedIndex) {
+                DrawTileSelector(g, aButtonRect.mX, aButtonRect.mY, aButtonRect.mWidth, aButtonRect.mHeight, 0.5f);
+            }
+        }
+    }
 }
 
 void Board::DrawShovel(Graphics* g)
@@ -7388,6 +7417,10 @@ void Board::DrawUITop(Graphics* g)
 		DrawProgressMeter(g);
 		DrawLevel(g);
 	}
+    if (!mApp->mVirtualCursor->mVisible) {
+        mApp->mVirtualCursor->DrawOverlay(g);
+    }
+
 	if (mStoreButton && mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_LAST_STAND)
 	{
 		mStoreButton->Draw(g);
@@ -7544,6 +7577,14 @@ void Board::SetSukhbirMode(bool theEnableSukhbir)
 	mApp->mSukhbirMode = theEnableSukhbir;
 }
 
+void Board::KeyUp(KeyCode theKey) {
+    LastClickBuf* buf = mApp->mClickBuffers.Get(theKey);
+    if (buf && buf->mKey != KEYCODE_UNKNOWN) {
+        FakeMouseUp(buf->mLastClickX, buf->mLastClickY);
+        buf->mKey = KEYCODE_UNKNOWN;
+    }
+}
+
 void Board::DoTypingCheck(KeyCode theKey)
 {
 	if (mApp->mKonamiCheck->Check(theKey))
@@ -7662,6 +7703,141 @@ void Board::KeyDown(KeyCode theKey)
 			mApp->DoNewOptions(false);
 		}
 	}
+    else if (!mApp->mInShop) {
+        int px = 0, py = 0;
+        SeedPacket* pkt = nullptr;
+        switch (theKey) {
+            case KeyCode::KEYCODE_PAD_B:
+                if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN && mMenuButton && !mMenuButton->mBtnNoDraw) {
+                    GoToMainMenu();
+                    return;
+                }
+                if (mCursorObject->mType != SeedType::SEED_NONE || mCursorObject->mCursorType == CursorType::CURSOR_TYPE_COBCANNON_TARGET) {
+                    RefreshSeedPacketFromCursor();
+                    return;
+                }
+                HandleShovelGrab();
+                break;
+
+            case KeyCode::KEYCODE_PAD_A: {
+                if (HandleShovelUse()) {
+                    return;
+                }
+
+                px = GridToPixelX(mControllerCursorX, mControllerCursorY) + mX + mCellW / 2;
+                py = GridToPixelY(mControllerCursorX, mControllerCursorY) + mY + mCellH / 2;
+
+                if (mCursorObject->mCursorType == CursorType::CURSOR_TYPE_COBCANNON_TARGET) {
+                    mApp->FakeClick(KEYCODE_PAD_A, px, py);
+                    return;
+                }
+
+                HitResult res;
+                if (mApp->mPlayerInfo->mPurchases[StoreItem::STORE_ITEM_PLANT_COBCANNON] && MouseHitTestPlant(px, py, &res)) {
+                    if (res.mObjectType == OBJECT_TYPE_PLANT && ((Plant*)res.mObject)->mSeedType == SEED_COBCANNON) {
+                        mApp->FakeClick(KEYCODE_PAD_A, px, py);
+                        return;
+                    }
+                }
+
+                if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN) {
+                    mApp->mVirtualCursor->GetPos(px, py);
+                    if (!mApp->mZenGarden->TryNextGarden(mSelectedSeedIndex)) {
+                        mApp->FakeClick(KEYCODE_PAD_A, px, py);
+                    }
+                    return;
+                }
+                else if (mApp->IsScaryPotterLevel() || mApp->IsSlotMachineLevel() || mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_RAINING_SEEDS) {
+                    if (!AutoCollectSeedPacket()) {
+                        mApp->FakeClick(KEYCODE_PAD_A, px, py);
+                    }
+                    return;
+                }
+
+                pkt = &mSeedBank->mSeedPackets[mSelectedSeedIndex];
+                if (pkt->mPacketType == SeedType::SEED_NONE)
+                    return;
+
+                bool isBeghouled = mApp->mGameMode == GAMEMODE_CHALLENGE_BEGHOULED || mApp->mGameMode == GAMEMODE_CHALLENGE_BEGHOULED_TWIST;
+                if (!isBeghouled) {
+					SeedType seedType = pkt->mPacketType;
+					if (pkt->mImitaterType != SeedType::SEED_NONE) {
+						seedType = pkt->mImitaterType;
+					}
+
+                    if (!pkt->CanPickUp() || this->CanPlantAt(mControllerCursorX, mControllerCursorY, seedType) != PlantingReason::PLANTING_OK || !this->PlantingRequirementsMet(pkt->mPacketType)) {
+                        mApp->PlaySample(SOUND_BUZZER);
+                        return;
+                    }
+                }
+
+                pkt->MouseDown(pkt->mX + mSeedBank->mX, pkt->mY + mSeedBank->mY, 1);
+                mApp->FakeClick(KEYCODE_PAD_A, px, py);
+                break;
+            }
+
+            case KeyCode::KEYCODE_PAD_Y:
+                if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN) {
+                    GridItem* aStinky = mApp->mZenGarden->GetStinky();
+                    if (aStinky) {
+                        if (mCursorObject->mCursorType == CURSOR_TYPE_CHOCOLATE) {
+                            mApp->mZenGarden->StinkyFeedChocolate();
+                        }
+                        else if (aStinky->mGridItemState == GridItemState::GRIDITEM_STINKY_SLEEPING) {
+                            mApp->mZenGarden->WakeStinky();
+                        }
+                    }
+                }
+                break;
+
+            case KeyCode::KEYCODE_PAD_L1:
+                this->SelectPrevSeed();
+                break;
+            case KeyCode::KEYCODE_PAD_R1:
+                this->SelectNextSeed();
+                break;
+            case KeyCode::KEYCODE_PAD_X:
+                if (mStoreButton && !mStoreButton->mBtnNoDraw) {
+                    OpenStore();
+                    return;
+                }
+                if (mCursorObject->mCursorType == CursorType::CURSOR_TYPE_HAMMER && mApp->IsWhackAZombieLevel()) {
+                    int hx = GridToPixelX(mControllerCursorX, mControllerCursorY) + mX + mCellW / 2;
+                    int hy = GridToPixelY(mControllerCursorX, mControllerCursorY) + mY + mCellH / 2;
+                    mApp->FakeClick(KEYCODE_PAD_X, hx, hy);
+                    return;
+                }
+                else if (mApp->IsSlotMachineLevel()) {
+                    Rect aSlotMachineHandleRect = mChallenge->SlotMachineGetHandleRect();
+                    mApp->FakeClick(KEYCODE_PAD_X, aSlotMachineHandleRect.mX, aSlotMachineHandleRect.mY);
+                }
+				else if (mApp->IsScaryPotterLevel()) {
+	                pkt = &mSeedBank->mSeedPackets[mSelectedSeedIndex];
+                	if (pkt->mPacketType == SeedType::SEED_NONE)
+	                    return;
+
+					SeedType seedType = pkt->mPacketType;
+
+                    if (!pkt->CanPickUp() || this->CanPlantAt(mControllerCursorX, mControllerCursorY, seedType) != PlantingReason::PLANTING_OK || !this->PlantingRequirementsMet(pkt->mPacketType)) {
+                        mApp->PlaySample(SOUND_BUZZER);
+                        return;
+                    }
+
+					px = GridToPixelX(mControllerCursorX, mControllerCursorY) + mX + mCellW / 2;
+                	py = GridToPixelY(mControllerCursorX, mControllerCursorY) + mY + mCellH / 2;
+                	pkt->MouseDown(pkt->mX + mSeedBank->mX, pkt->mY + mSeedBank->mY, 1);
+					mApp->FakeClick(KEYCODE_PAD_A, px, py);
+                }
+                break;
+
+            case KeyCode::KEYCODE_PAD_L3:
+                if (mApp->mFastForwardKeybind)
+                    mApp->ToggleFastMo();
+                break;
+            default:
+                break;
+        }
+    }
 }
 
 static void PvzpCrash()
@@ -8949,6 +9125,154 @@ bool GetCircleRectOverlap(int theCircleX, int theCircleY, int theRadius, const R
 	int dx = theCircleX - aNearX;
 	int dy = theCircleY - aNearY;
 	return dx * dx + dy * dy <= theRadius * theRadius;
+}
+
+bool Board::AutoCollectSeedPacket() {
+    if (!mApp->mControllerMode || mPaused) return false;
+    if (mCursorObject->mCoinID != CoinID::COINID_NULL) return false;
+
+    int cursorX = mApp->mVirtualCursor->mGridX;
+    int cursorY = mApp->mVirtualCursor->mGridY;
+
+    Coin* aCoin = nullptr;
+    for (Coin* aCoin : mCoins) {
+        if (aCoin->mType != COIN_USABLE_SEED_PACKET)
+            continue;
+
+        int coinCenterX = aCoin->mPosX + aCoin->mWidth / 2;
+        int coinCenterY = aCoin->mPosY + aCoin->mHeight / 2;
+        int coinX = PixelToGridXKeepOnBoard(coinCenterX, coinCenterY);
+        int coinY = PixelToGridYKeepOnBoard(coinCenterX, coinCenterY);
+
+        if (coinX == cursorX && coinY == cursorY) {
+            aCoin->MouseDown(0, 0, 1);
+            return true;
+        }
+    }
+    return false;
+}
+
+void Board::AutoCollectNearby() {
+    if (!mApp->mControllerMode || mPaused) return;
+
+    int cursorPX = mApp->mVirtualCursor->mX;
+    int cursorPY = mApp->mVirtualCursor->mY;
+
+	for (Coin* aCoin : mCoins) {
+		if (aCoin->mDead || aCoin->mIsBeingCollected)
+            continue;
+        if (!aCoin->IsSun() && !aCoin->mHitGround)
+            continue;
+        if (aCoin->mType == COIN_USABLE_SEED_PACKET)
+            continue;
+
+        float dx = aCoin->mPosX - cursorPX;
+        float dy = aCoin->mPosY - cursorPY;
+        float dist = sqrt(dx * dx + dy * dy);
+
+        // Collect if within ~200 pixels (roughly 1.5 tiles)
+        if (dist < 200.0f) {
+            aCoin->MouseDown(0, 0, 1);
+        }	
+	}
+}
+
+int Board::GetMaxSeedSelection() {
+    int numSelectablePackets = 1;
+    if (HasConveyorBeltSeedBank()) {
+        numSelectablePackets = mSeedBank->GetNumSeedsOnConveyorBelt();
+    }
+    else if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN) {
+        int count = 0;
+        for (GameObjectType aTool = GameObjectType::OBJECT_TYPE_WATERING_CAN; aTool <= GameObjectType::OBJECT_TYPE_NEXT_GARDEN; aTool = (GameObjectType)(aTool + 1)) {
+            if (!CanUseGameObject(aTool)) continue;
+            count++;
+        }
+        numSelectablePackets = count;
+    }
+    else {
+        numSelectablePackets = mSeedBank->mNumPackets;
+    }
+    if (numSelectablePackets == 0) numSelectablePackets = 1;
+    return numSelectablePackets;
+}
+
+void Board::SelectNextSeed() {
+    mSelectedSeedIndex = (mSelectedSeedIndex + 1) % GetMaxSeedSelection();
+    if (mApp->mGameMode == GAMEMODE_CHALLENGE_ZEN_GARDEN)
+        mApp->mZenGarden->SelectButtonAtIdx(mSelectedSeedIndex);
+}
+
+void Board::SelectPrevSeed() {
+    int numSelectablePackets = GetMaxSeedSelection();
+    mSelectedSeedIndex = (mSelectedSeedIndex - 1 + numSelectablePackets) % numSelectablePackets;
+    if (mApp->mGameMode == GAMEMODE_CHALLENGE_ZEN_GARDEN)
+        mApp->mZenGarden->SelectButtonAtIdx(mSelectedSeedIndex);
+}
+
+void Board::SelectPrevSeedNonWrapping() {
+    mSelectedSeedIndex -= 1;
+    if (mSelectedSeedIndex < 0) {
+        mSelectedSeedIndex = 0;
+    }
+}
+
+void Board::HandleShovelGrab() {
+    if (mShovelMode) {
+        ClearCursor();
+        mShovelMode = false;
+        return;
+    }
+    if (!mShowShovel || !CanInteractWithBoardButtons()) {
+        mApp->PlaySample(SOUND_BUZZER);
+        return;
+    }
+    mShovelMode = true;
+    PickUpTool(OBJECT_TYPE_SHOVEL);
+}
+
+bool Board::HandleShovelUse() {
+    if (mShovelMode) {
+        int px = GridToPixelX(mControllerCursorX, mControllerCursorY) + mX + mCellW / 2;
+        int py = GridToPixelY(mControllerCursorX, mControllerCursorY) + mY + mCellH / 2; // Fixed: was mCellW in your diff
+        MouseDownWithTool(px, py, 1, CursorType::CURSOR_TYPE_SHOVEL);
+        mShovelMode = false;
+        return true;
+    }
+    return false;
+}
+
+void Board::OpenStore() {
+    if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN) {
+        ClearAdviceImmediately();
+        mApp->mZenGarden->OpenStore();
+    } else if (mApp->mGameMode == GameMode::GAMEMODE_TREE_OF_WISDOM) {
+        mChallenge->TreeOfWisdomOpenStore();
+    } else if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_LAST_STAND) {
+        mChallenge->mChallengeState = ChallengeState::STATECHALLENGE_LAST_STAND_ONSLAUGHT;
+        mStoreButton->mBtnNoDraw = true;
+        mStoreButton->mDisabled = true;
+        mZombieCountDown = 10;
+        mZombieCountDownStart = 10;
+    } else if (mApp->mGameMode == GameMode::GAMEMODE_UPSELL) {
+        mApp->DoBackToMain();
+    }
+}
+
+void Board::GoToMainMenu() {
+    mMenuButton->mIsOver = false;
+    mMenuButton->mIsDown = false;
+    UpdateCursor();
+    ClearCursor();
+    if (mTutorialState == TutorialState::TUTORIAL_ZEN_GARDEN_COMPLETED) {
+        mApp->FinishZenGardenToturial();
+    } else if (mApp->mGameMode != GAMEMODE_CHALLENGE_ZEN_GARDEN && mApp->mGameMode != GAMEMODE_TREE_OF_WISDOM && mApp->mGameMode != GAMEMODE_UPSELL) {
+        mApp->PlaySample(Sexy::SOUND_PAUSE);
+        mApp->DoNewOptions(false);
+    } else {
+        mApp->mBoardResult = BoardResult::BOARDRESULT_QUIT;
+        mApp->DoBackToMain();
+    }
 }
 
 void Board::KillAllPlantsInRadius(int theX, int theY, int theRadius)

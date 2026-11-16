@@ -876,6 +876,7 @@ void SeedPacket::WasPlanted()
 	if (mBoard->HasConveyorBeltSeedBank())
 	{
 		mBoard->mSeedBank->RemoveSeed(mIndex);
+		mBoard->SelectPrevSeedNonWrapping();
 	}
 	else if (mApp->IsSlotMachineLevel())
 	{
@@ -960,9 +961,18 @@ void SeedBank::Draw(Graphics* g)
 	for (int i = 0; i < mNumPackets; i++)
 	{
 		SeedPacket* aSeedPacket = &mSeedPackets[i];
+
 		if (aSeedPacket->mPacketType != SeedType::SEED_NONE && aSeedPacket->BeginDraw(g))
 		{
 			aSeedPacket->Draw(g);
+
+			// === PORTMASTER: controller selection highlight ===
+			if (mApp->mControllerMode && i == mBoard->mSelectedSeedIndex)
+			{
+				DrawTileSelector(g, aSeedPacket->mOffsetX, 0, 50, 70, 0.5f);
+			}
+			// ==================================================
+
 			aSeedPacket->EndDraw(g);
 		}
 	}

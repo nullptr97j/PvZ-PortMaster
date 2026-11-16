@@ -249,9 +249,33 @@ public:
 	uint32_t						mPottedPlantsCollected;
 	uint32_t						mChocolateCollected;
 
+	int   mSelectedSeedIndex = 0;
+	int   mControllerCursorX = 0;  // Tile X (0-8)
+	int   mControllerCursorY = 0;  // Tile Y (0-4)
+
+	int   mCellW = 80;
+	int   mCellH;
+	int   mGridSizeY;
+	bool  mShovelMode = false;
+
 public:
 	Board(LawnApp* theApp);
 	~Board() override;
+
+	void 				AutoCollectNearby();
+	bool                AutoCollectSeedPacket();
+	int 				GetMaxSeedSelection();
+	
+	void 				OpenStore();
+	void 				GoToMainMenu();
+
+	void                SelectNextSeed();
+    void                SelectPrevSeed();
+
+	void 				SelectPrevSeedNonWrapping();
+
+	void HandleShovelGrab();
+	bool HandleShovelUse();
 
 	void							DisposeBoard();
 	int								CountSunBeingCollected();
@@ -283,7 +307,7 @@ public:
 	void							MouseDown(int x, int y, int theClickCount) override;
 	void							MouseUp(int x, int y, int theClickCount) override;
 	void							KeyChar(char theChar) override;
-	void							KeyUp(KeyCode) override {}
+	void							KeyUp(KeyCode) override;
 	void							KeyDown(KeyCode theKey) override;
 	void							Update() override;
 	void							UpdateLayers();
@@ -427,7 +451,7 @@ public:
 	bool					StageHasRoof();
 	void							SpawnZombiesFromPool();
 	void							SpawnZombiesFromSky();
-	void							PickUpTool(GameObjectType theObjectType);
+	bool                            PickUpTool(GameObjectType theObjectType, bool playBuzzer = true);
 	void							TutorialArrowShow(int theX, int theY);
 	void							TutorialArrowRemove();
 	int								CountCoinsBeingCollected();

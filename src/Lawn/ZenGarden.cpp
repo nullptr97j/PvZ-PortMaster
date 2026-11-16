@@ -301,6 +301,80 @@ void ZenGarden::ZenGardenInitLevel()
 	mBoard->mChallenge->mChallengeStateCounter = 3000;
 	AddStinky();
 	mApp->mMusic->StartGameMusic();
+
+	// === PORTMASTER CONTROLLER INIT ===
+    mApp->mBoard->mSelectedSeedIndex = 0;
+    mSelectionCoolDown = 16;
+}
+
+bool ZenGarden::TryNextGarden(int selectedSeedIndex) {
+    if (!mApp->mControllerMode && !mApp->mInShop) return false;
+
+    int count = 0;
+    for (GameObjectType aTool = GameObjectType::OBJECT_TYPE_WATERING_CAN; aTool <= GameObjectType::OBJECT_TYPE_NEXT_GARDEN; aTool = (GameObjectType)(aTool + 1)) {
+        if (!mApp->mBoard->CanUseGameObject(aTool)) {
+            continue;
+        }
+        if (count == selectedSeedIndex) {
+            switch (aTool) {
+                case GameObjectType::OBJECT_TYPE_NEXT_GARDEN:
+                    mApp->GotoNextGarden();
+                    return true;
+                default:
+                    break;
+            }
+        }
+        count++;
+    }
+    return false;
+}
+
+void ZenGarden::SelectButtonAtIdx(int selectedSeedIndex) {
+    if (!mApp->mControllerMode && !mApp->mInShop) return;
+    if (mSelectionCoolDown > 0) return;
+    mBoard->ClearCursor();
+
+    int count = 0;
+    for (GameObjectType aTool = GameObjectType::OBJECT_TYPE_WATERING_CAN; aTool <= GameObjectType::OBJECT_TYPE_NEXT_GARDEN; aTool = (GameObjectType)(aTool + 1)) {
+        if (!mApp->mBoard->CanUseGameObject(aTool)) {
+            continue;
+        }
+        if (count == selectedSeedIndex) {
+            switch (aTool) {
+                case GameObjectType::OBJECT_TYPE_WATERING_CAN:
+                case GameObjectType::OBJECT_TYPE_FERTILIZER:
+                case GameObjectType::OBJECT_TYPE_BUG_SPRAY:
+                case GameObjectType::OBJECT_TYPE_PHONOGRAPH:
+                case GameObjectType::OBJECT_TYPE_CHOCOLATE:
+                case GameObjectType::OBJECT_TYPE_GLOVE:
+                case GameObjectType::OBJECT_TYPE_MONEY_SIGN:
+                case GameObjectType::OBJECT_TYPE_WHEELBARROW:
+                case GameObjectType::OBJECT_TYPE_TREE_FOOD:
+                    mApp->mBoard->PickUpTool(aTool, false);
+                    break;
+                case GameObjectType::OBJECT_TYPE_NEXT_GARDEN:
+                    break;
+                default:
+                    PVZP_ASSERT(false);
+                    break;
+            }
+        }
+        count++;
+    }
+}
+
+void ZenGarden::StinkyFeedChocolate() {
+    GridItem* aStinky = GetStinky();
+    if (!aStinky) return;
+
+    WakeStinky();
+
+    mApp->AddPvzpParticle(aStinky->mPosX + 40.0f, aStinky->mPosY + 40.0f, aStinky->mRenderOrder + 1, ParticleEffect::PARTICLE_PRESENT_PICKUP);
+    mApp->mPlayerInfo->mLastStinkyChocolateTime = static_cast<uint32_t>(mNowTime);
+    mApp->mPlayerInfo->mPurchases[StoreItem::STORE_ITEM_CHOCOLATE]--;
+
+    mApp->PlayFoley(FoleyType::FOLEY_WAKEUP);
+    mApp->PlaySample(SOUND_MINDCONTROLLED);
 }
 
 void ZenGarden::ZenGardenStart()
@@ -524,6 +598,7 @@ void ZenGarden::MouseDownWithMoneySign(Plant* thePlant)
 		//mApp->PlaySample(SOUND_PLANT2);
 		RemovePottedPlant(aSellPlant);
 	}
+	mApp->mInShop = false;
 }
 
 void ZenGarden::PlantFertilized(Plant* thePlant)
@@ -923,21 +998,15 @@ void ZenGarden::MouseDownWithFeedingTool(int x, int y, CursorType theCursorType)
 		}
 	}
 
-	if (theCursorType == CursorType::CURSOR_TYPE_CHOCOLATE)
-	{
-		PVZP_ASSERT(mApp->mPlayerInfo->mPurchases[StoreItem::STORE_ITEM_CHOCOLATE] > PURCHASE_COUNT_OFFSET);
+    if (theCursorType == CursorType::CURSOR_TYPE_CHOCOLATE)
+    {
+        PVZP_ASSERT(mApp->mPlayerInfo->mPurchases[StoreItem::STORE_ITEM_CHOCOLATE] > PURCHASE_COUNT_OFFSET);
 
-		GridItem* aStinky = GetStinky();
-		if (aStinky && aStinky->mHighlighted)
-		{
-			WakeStinky();
-			mApp->AddPvzpParticle(aStinky->mPosX + 40.0f, aStinky->mPosY + 40.0f, aStinky->mRenderOrder + 1, ParticleEffect::PARTICLE_PRESENT_PICKUP);
-			mApp->mPlayerInfo->mLastStinkyChocolateTime = static_cast<uint32_t>(mNowTime);
-			mApp->mPlayerInfo->mPurchases[StoreItem::STORE_ITEM_CHOCOLATE]--;
-
-			mApp->PlayFoley(FoleyType::FOLEY_WAKEUP);
-			mApp->PlaySample(SOUND_MINDCONTROLLED);
-		}
+        GridItem* aStinky = GetStinky();
+        if (aStinky && aStinky->mHighlighted)
+        {
+            StinkyFeedChocolate();
+        }
 
 		if (aPlantToFeed)
 		{
@@ -949,6 +1018,7 @@ void ZenGarden::MouseDownWithFeedingTool(int x, int y, CursorType theCursorType)
 
 	if (aPlantToFeed)
 	{
+        mSelectionCoolDown = SELECTION_COOLDOWN;
 		GridItem* aZenTool = mBoard->mGridItems.DataArrayAlloc();
 		aZenTool->mGridItemType = GridItemType::GRIDITEM_ZEN_TOOL;
 		aZenTool->mGridX = aPlantToFeed->mPlantCol;
@@ -1000,9 +1070,11 @@ void ZenGarden::MouseDownWithFeedingTool(int x, int y, CursorType theCursorType)
 			PVZP_ASSERT(mApp->mPlayerInfo->mPurchases[StoreItem::STORE_ITEM_BUG_SPRAY] > PURCHASE_COUNT_OFFSET);
 			mApp->mPlayerInfo->mPurchases[StoreItem::STORE_ITEM_BUG_SPRAY]--;
 		}
-		else if (theCursorType == CursorType::CURSOR_TYPE_PHONOGRAPH)
-		{
-			Reanimation* aPhonographReanim = mApp->AddReanimation(aPlantToFeed->mX + 20, aPlantToFeed->mY + 34, 0, ReanimationType::REANIM_ZENGARDEN_PHONOGRAPH);
+        else if (theCursorType == CursorType::CURSOR_TYPE_PHONOGRAPH)
+        {
+            mSelectionCoolDown += 50;
+
+            Reanimation* aPhonographReanim = mApp->AddReanimation(aPlantToFeed->mX + 20, aPlantToFeed->mY + 34, 0, ReanimationType::REANIM_ZENGARDEN_PHONOGRAPH);
 			aPhonographReanim->mAnimRate = 20.0f;
 			aPhonographReanim->mLoopType = ReanimLoopType::REANIM_LOOP;
 			aZenTool->mGridItemReanimID = mApp->ReanimationGetID(aPhonographReanim);
@@ -1128,6 +1200,7 @@ void ZenGarden::MouseDownWithTool(int x, int y, CursorType theCursorType)
 		mBoard->mCursorObject->mGlovePlantID = (PlantID)mBoard->mPlants.DataArrayGetID(aPlant);
 		//mBoard->mIgnoreMouseUp = true;
 		mApp->PlaySample(SOUND_TAP);
+        mSelectionCoolDown = 16;
 	}
 }
 
@@ -1805,6 +1878,14 @@ void ZenGarden::ZenGardenUpdate()
 		mBoard->mStoreButton->mDisabled = false;
 		mBoard->mStoreButton->mBtnNoDraw = false;
 	}
+
+    // === PORTMASTER CONTROLLER SYNC ===
+    if (mBoard->mCursorObject->mCursorType == CursorType::CURSOR_TYPE_NORMAL) {
+        SelectButtonAtIdx(mBoard->mSelectedSeedIndex);
+    }
+
+    if (mSelectionCoolDown > 0)
+        mSelectionCoolDown--;
 }
 
 GridItem* ZenGarden::GetStinky()
@@ -1938,6 +2019,7 @@ void ZenGarden::MouseDownWithFullWheelBarrow(int x, int y)
 		return;
 	}
 
+	mSelectionCoolDown = SELECTION_COOLDOWN;
 	aPottedPlant->mWhichZenGarden = mGardenType;
 	aPottedPlant->mX = aGridX;
 	aPottedPlant->mY = aGridY;
