@@ -78,7 +78,7 @@ public:
 
 public:
 	StoreScreen(LawnApp* theApp);
-	~StoreScreen() override;
+	~StoreScreen();
 
 	StoreItem        GetStoreItemType(int theSpotIndex);
 	bool                        IsFullVersionOnly(StoreItem theStoreItem);

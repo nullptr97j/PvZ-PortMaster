@@ -160,7 +160,9 @@ StoreScreen::StoreScreen(LawnApp* theApp) : Dialog(nullptr, nullptr, DIALOG_STOR
 	mTrialLockedWhenStoreOpened = mApp->IsTrialStageLocked();
 }
 
-StoreScreen::~StoreScreen() = default;
+StoreScreen::~StoreScreen() {
+ 	mApp->mInShop = false;
+}
 
 StoreItem StoreScreen::GetStoreItemType(int theSpotIndex)
 {
