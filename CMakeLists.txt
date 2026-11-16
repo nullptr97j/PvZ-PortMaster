@@ -2,7 +2,11 @@ cmake_minimum_required(VERSION 3.12...4.0)
 
 project(pvz-portable LANGUAGES C CXX)
 
+include(FetchContent)
 include(CMake/ProjectVersion.cmake)
+
+# ── PortMaster Toggle ──
+option(PVZP_PORTMASTER "Build for PortMaster handhelds (fetches SDL3/SDL3_mixer and uses fmt polyfill)" OFF)
 
 option(BUILD_STATIC "Statically link dependencies for a standalone exe (Windows MinGW, Linux)" OFF)
 if(BUILD_STATIC)
@@ -46,6 +50,7 @@ file(GLOB SOURCES CONFIGURE_DEPENDS
 	src/SexyAppFramework/widget/*.cpp
 	src/SexyAppFramework/fcaseopen/*.c
 	src/PvzpLib/*.cpp
+	src/PvzpLib/*.c
 	src/Lawn/*.cpp
 	src/Lawn/Widget/*.cpp
 	src/Lawn/System/*.cpp
@@ -122,31 +127,82 @@ option(CONSOLE "Show console on Windows" ${WIN_CONSOLE_DEFAULT})
 option(DO_FIX_BUGS "Define DO_FIX_BUGS macro (Community fixes for original game bugs of 1.2.0.1073 GOTY Edition)" OFF)
 
 if(EMSCRIPTEN)
-	set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -sUSE_ZLIB=1 -sUSE_LIBPNG=1 -sUSE_LIBJPEG=1 -sUSE_VORBIS=1 -sUSE_MPG123=1")
-	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -sUSE_ZLIB=1 -sUSE_LIBPNG=1 -sUSE_LIBJPEG=1 -sUSE_VORBIS=1 -sUSE_MPG123=1 -fexceptions")
+	set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -sUSE_VORBIS=1 -sUSE_MPG123=1")
+	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -sUSE_VORBIS=1 -sUSE_MPG123=1 -fexceptions")
 else()
 	find_package(Threads REQUIRED)
-	find_package(ZLIB REQUIRED)
-	find_package(JPEG REQUIRED)
-	find_package(PNG REQUIRED)
 endif()
+
+# ── Dependency Resolution ──
 if(EMSCRIPTEN AND PVZP_SDL3_MIXER_SOURCE_DIR)
 	include(CMake/EmscriptenSDL3.cmake)
 	add_subdirectory("${PVZP_SDL3_MIXER_SOURCE_DIR}" "${PROJECT_BINARY_DIR}/SDL3_mixer")
-else()
-	find_package(SDL3 3.2.12 CONFIG REQUIRED)
-	find_package(SDL3_mixer CONFIG REQUIRED)
-endif()
+	set(PVZP_SDL3_TARGET SDL3::SDL3)
+	set(PVZP_SDL3_MIXER_TARGET SDL3_mixer::SDL3_mixer)
+elseif(PVZP_PORTMASTER)
+	# ── PortMaster Build: Fetch everything from source ──
+	
+	# 1. Fetch fmt library
+	FetchContent_Declare(
+		fmt
+		GIT_REPOSITORY https://github.com/fmtlib/fmt.git
+		GIT_TAG        10.2.1
+	)
+	set(FMT_TEST OFF CACHE BOOL "" FORCE)
+	set(FMT_DOC OFF CACHE BOOL "" FORCE)
+	FetchContent_MakeAvailable(fmt)
 
-set(PVZP_SDL3_TARGET SDL3::SDL3)
-set(PVZP_SDL3_MIXER_TARGET SDL3_mixer::SDL3_mixer)
-if(BUILD_STATIC)
-	if(TARGET SDL3::SDL3-static)
-		set(PVZP_SDL3_TARGET SDL3::SDL3-static)
-	endif()
-	if(TARGET SDL3_mixer::SDL3_mixer-static)
-		set(PVZP_SDL3_MIXER_TARGET SDL3_mixer::SDL3_mixer-static)
-	endif()
+	# 2. Fetch SDL3
+	set(SDL_SHARED        ON  CACHE BOOL "" FORCE)
+	set(SDL_STATIC        OFF CACHE BOOL "" FORCE)
+	set(SDL_TEST_LIBRARY  OFF CACHE BOOL "" FORCE)
+	set(SDL_TESTS         OFF CACHE BOOL "" FORCE)
+	set(SDL_EXAMPLES      OFF CACHE BOOL "" FORCE)
+	set(SDL_INSTALL       OFF CACHE BOOL "" FORCE)
+
+	FetchContent_Declare(
+		SDL3
+		GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+		GIT_TAG        release-3.4.0
+		GIT_SHALLOW    TRUE
+		CMAKE_ARGS     -DSDL_X11=OFF
+		               -DSDL_WAYLAND=ON
+		               -DSDL_KMSDRM=ON
+		               -DSDL_PIPEWIRE=OFF
+	)
+
+	# 3. Fetch SDL3_mixer
+	set(SDL3MIXER_SHARED      ON  CACHE BOOL "" FORCE)
+	set(SDL3MIXER_STATIC      OFF CACHE BOOL "" FORCE)
+	set(SDL3MIXER_VENDORED    ON  CACHE BOOL "" FORCE)
+	set(SDL3MIXER_FLAC        ON  CACHE BOOL "" FORCE)
+	set(SDL3MIXER_MP3         ON  CACHE BOOL "" FORCE)
+	set(SDL3MIXER_OPUS        ON  CACHE BOOL "" FORCE)
+	set(SDL3MIXER_VORBIS      ON  CACHE BOOL "" FORCE)
+	set(SDL3MIXER_MOD         OFF CACHE BOOL "" FORCE)
+	set(SDL3MIXER_MIDI_NATIVE OFF CACHE BOOL "" FORCE)
+	set(SDL3MIXER_WAVPACK     OFF CACHE BOOL "" FORCE)
+	set(SDL3MIXER_SAMPLES     OFF CACHE BOOL "" FORCE)
+	set(SDL3MIXER_INSTALL     OFF CACHE BOOL "" FORCE)
+
+	FetchContent_Declare(
+		SDL3_mixer
+		GIT_REPOSITORY https://github.com/libsdl-org/SDL_mixer.git
+		GIT_TAG        release-3.2.2
+		GIT_SHALLOW    TRUE
+	)
+
+	FetchContent_MakeAvailable(SDL3)
+	FetchContent_MakeAvailable(SDL3_mixer)
+
+	set(PVZP_SDL3_TARGET SDL3::SDL3)
+	set(PVZP_SDL3_MIXER_TARGET SDL3_mixer::SDL3_mixer)
+else()
+	# ── Native Build: Use system libraries ──
+	find_package(SDL3 3.2.0 REQUIRED)
+	find_package(SDL3_mixer REQUIRED)
+	set(PVZP_SDL3_TARGET SDL3::SDL3)
+	set(PVZP_SDL3_MIXER_TARGET SDL3_mixer::SDL3_mixer)
 endif()
 
 # Android requires a shared library loaded by SDLActivity; other platforms use an executable.
@@ -165,6 +221,14 @@ target_include_directories(pvz-portable PRIVATE
 	${PROJECT_SOURCE_DIR}/src
 	${PROJECT_SOURCE_DIR}/src/SexyAppFramework
 )
+
+if(PVZP_PORTMASTER)
+	# Inject the fmt polyfill BEFORE system headers so #include <format> resolves to our wrapper
+	target_include_directories(pvz-portable BEFORE PRIVATE
+		${PROJECT_SOURCE_DIR}/src/include_polyfills
+	)
+endif()
+
 target_compile_definitions(pvz-portable PRIVATE
 	$<$<BOOL:${PVZ_DEBUG}>:PVZ_DEBUG>
 	$<$<BOOL:${DO_FIX_BUGS}>:DO_FIX_BUGS>
@@ -180,16 +244,20 @@ target_link_libraries(pvz-portable PRIVATE
 	${PVZP_SDL3_TARGET}
 	${PVZP_SDL3_MIXER_TARGET}
 	${OPENMPT_LIB}
+	Threads::Threads
 )
+
+if(PVZP_PORTMASTER)
+	target_link_libraries(pvz-portable PRIVATE fmt::fmt)
+	# Statically link C++ runtime for maximum handheld compatibility
+	target_link_options(pvz-portable PRIVATE -static-libgcc -static-libstdc++)
+endif()
 
 if(EMSCRIPTEN)
 	set_property(TARGET pvz-portable APPEND PROPERTY LINK_DEPENDS
 		"${CMAKE_CURRENT_SOURCE_DIR}/wasm/shell.html"
 	)
 	target_link_options(pvz-portable PRIVATE
-		"SHELL:-sUSE_ZLIB=1"
-		"SHELL:-sUSE_LIBPNG=1"
-		"SHELL:-sUSE_LIBJPEG=1"
 		"SHELL:-sUSE_VORBIS=1 -sUSE_MPG123=1"
 		"SHELL:-fexceptions"
 		"SHELL:-sASYNCIFY"
@@ -203,16 +271,7 @@ if(EMSCRIPTEN)
 		"SHELL:--shell-file ${CMAKE_CURRENT_SOURCE_DIR}/wasm/shell.html"
 	)
 	set_target_properties(pvz-portable PROPERTIES SUFFIX ".html")
-else()
-	target_link_libraries(pvz-portable PRIVATE
-		PNG::PNG
-		JPEG::JPEG
-		ZLIB::ZLIB
-		Threads::Threads
-	)
-endif()
-
-if (WIN32)
+elseif (WIN32)
 	if(MSVC)
 		target_compile_options(pvz-portable PRIVATE /utf-8)
 	endif()
@@ -279,14 +338,12 @@ elseif (IOS)
 		XCODE_ATTRIBUTE_ASSETCATALOG_COMPILER_APPICON_NAME "AppIcon"
 	)
 
-	# Add launch storyboard to the bundle
 	if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/ios/LaunchScreen.storyboard")
 		target_sources(pvz-portable PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ios/LaunchScreen.storyboard")
 		set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/ios/LaunchScreen.storyboard"
 			PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
 	endif()
 
-	# Add asset catalog (app icon)
 	if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/ios/Assets.xcassets")
 		target_sources(pvz-portable PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ios/Assets.xcassets")
 		set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/ios/Assets.xcassets"
