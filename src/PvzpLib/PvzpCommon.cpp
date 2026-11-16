@@ -22,6 +22,7 @@
 #include "SexyAppBase.h"
 #include "PvzpList.h"
 #include <algorithm>
+#include <iostream>
 #include "PvzpDebug.h"
 #include "PvzpCommon.h"
 #include "../LawnApp.h"

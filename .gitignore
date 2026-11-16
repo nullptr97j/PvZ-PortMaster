@@ -16,6 +16,11 @@
 # Mono auto generated files
 mono_crash.*
 
+portmaster-build/
+portmaster/properties/
+portmaster/pvz_portable/pvz_portable.aarch64
+dist/
+
 # Build results
 [Dd]ebug/
 [Dd]ebugPublic/
