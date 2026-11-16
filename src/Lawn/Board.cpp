@@ -5640,7 +5640,12 @@ void Board::UpdateGame()
     mControllerCursorY = mApp->mVirtualCursor->mGridY;
 
     UpdateGameObjects();
-    AutoCollectNearby();
+	if (mAutoCollectCooldown <= 0) {
+        AutoCollectNearby();
+        mAutoCollectCooldown = 5;
+    } else {
+        mAutoCollectCooldown--;
+    }
     
 	if (StageHasFog() && mFogBlownCountDown > 0)
 	{
@@ -8276,6 +8281,10 @@ void Board::KeyChar(char theChar)
 					{
 						AddPlant(x, y, SeedType::SEED_LILYPAD, SeedType::SEED_NONE);
 					}
+					if (CanPlantAt(x, y, SeedType::SEED_FLOWERPOT) == PlantingReason::PLANTING_OK)
+					{
+						if (x <= 6) AddPlant(x, y, SeedType::SEED_FLOWERPOT, SeedType::SEED_NONE);
+					}
 					if (CanPlantAt(x, y, SeedType::SEED_PUMPKINSHELL) == PlantingReason::PLANTING_OK)
 					{
 						if (x <= 6 || IsPoolSquare(x, y))
@@ -8283,15 +8292,15 @@ void Board::KeyChar(char theChar)
 							AddPlant(x, y, SeedType::SEED_PUMPKINSHELL, SeedType::SEED_NONE);
 						}
 					}
-					if (CanPlantAt(x, y, SeedType::SEED_GATLINGPEA) == PlantingReason::PLANTING_OK)
+					if (CanPlantAt(x, y, SeedType::SEED_WINTERMELON) == PlantingReason::PLANTING_OK)
 					{
 						if (x < 5)
 						{
-							AddPlant(x, y, SeedType::SEED_GATLINGPEA, SeedType::SEED_NONE);
+							AddPlant(x, y, SeedType::SEED_WINTERMELON, SeedType::SEED_NONE);
 						}
 						else if (x == 5)
 						{
-							AddPlant(x, y, SeedType::SEED_TORCHWOOD, SeedType::SEED_NONE);
+							AddPlant(x, y, SeedType::SEED_WINTERMELON, SeedType::SEED_NONE);
 						}
 						else if (x == 6)
 						{
@@ -8308,6 +8317,17 @@ void Board::KeyChar(char theChar)
 					}
 				}
 			}
+
+			if (!mChallenge->UpdateZombieSpawning())
+			{
+				int aWavesRemaining = std::min(mNumWaves - mCurrentWave, 20);
+				while (aWavesRemaining)
+				{
+					SpawnZombieWave();
+					aWavesRemaining--;
+				}
+			}
+
 		}
 		else if (mApp->IsIZombieLevel())
 		{
@@ -9158,8 +9178,8 @@ void Board::AutoCollectNearby() {
     int cursorPX = mApp->mVirtualCursor->mX;
     int cursorPY = mApp->mVirtualCursor->mY;
 
-	for (Coin* aCoin : mCoins) {
-		if (aCoin->mDead || aCoin->mIsBeingCollected)
+    for (Coin* aCoin : mCoins) {
+        if (aCoin->mDead || aCoin->mIsBeingCollected)
             continue;
         if (!aCoin->IsSun() && !aCoin->mHitGround)
             continue;
@@ -9168,13 +9188,12 @@ void Board::AutoCollectNearby() {
 
         float dx = aCoin->mPosX - cursorPX;
         float dy = aCoin->mPosY - cursorPY;
-        float dist = sqrt(dx * dx + dy * dy);
-
-        // Collect if within ~200 pixels (roughly 1.5 tiles)
-        if (dist < 200.0f) {
+        
+        // Use squared distance instead of sqrt() (200^2 = 40000)
+        if (dx * dx + dy * dy < 40000.0f) {
             aCoin->MouseDown(0, 0, 1);
-        }	
-	}
+        }
+    }
 }
 
 int Board::GetMaxSeedSelection() {

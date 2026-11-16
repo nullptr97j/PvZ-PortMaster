@@ -252,6 +252,7 @@ public:
 	int   mSelectedSeedIndex = 0;
 	int   mControllerCursorX = 0;  // Tile X (0-8)
 	int   mControllerCursorY = 0;  // Tile Y (0-4)
+	int   mAutoCollectCooldown = 0;
 
 	int   mCellW = 80;
 	int   mCellH;
