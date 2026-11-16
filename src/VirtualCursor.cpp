@@ -108,21 +108,104 @@ void VirtualCursor::Update()
 
     if (inGameplay && !isSmoothZenGarden && !mApp->mForceSmoothDPadOnLawn) 
     {
-        if (mApp->mDPadX != 0.0f) {
-            mX += board->mCellW * mApp->mDPadX;
-            mApp->mDPadX = 0.0f;
+        constexpr float DPAD_SMOOTH_DELAY = 0.25f;
+
+        bool dpadXJustPressed = (mApp->mDPadX != 0.0f && mLastDPadX == 0.0f);
+        bool dpadYJustPressed = (mApp->mDPadY != 0.0f && mLastDPadY == 0.0f);
+
+        // Initial tap: start or extend a persistent tile snap.
+        // This does NOT teleport mX/mY. It only changes the target tile.
+        if (dpadXJustPressed || dpadYJustPressed)
+        {
+            if (!mDPadTileSnapActive)
+            {
+                mDPadTileSnapTargetX = mGridX;
+                mDPadTileSnapTargetY = mGridY;
+                mDPadTileSnapActive = true;
+            }
+
+            if (dpadXJustPressed)
+            {
+                mDPadTileSnapTargetX = std::clamp(
+                    mDPadTileSnapTargetX + static_cast<int>(mApp->mDPadX),
+                    0,
+                    MAX_GRID_SIZE_X - 1
+                );
+            }
+
+            if (dpadYJustPressed)
+            {
+                mDPadTileSnapTargetY = std::clamp(
+                    mDPadTileSnapTargetY + static_cast<int>(mApp->mDPadY),
+                    0,
+                    board->mGridSizeY - 1
+                );
+            }
+
             mDPadSnapping = true;
         }
-        if (mApp->mDPadY != 0.0f) {
-            mY += board->mCellH * mApp->mDPadY;
-            mApp->mDPadY = 0.0f;
-            mDPadSnapping = true;
+
+        // X axis hold behavior.
+        if (mApp->mDPadX != 0.0f)
+        {
+            if (dpadXJustPressed)
+            {
+                mDPadHoldTimerX = 0.0f;
+            }
+            else
+            {
+                mDPadHoldTimerX += dt;
+
+                // After holding for 0.25s, abandon tile-snapping and move like joystick.
+                if (mDPadHoldTimerX >= DPAD_SMOOTH_DELAY)
+                {
+                    mDPadTileSnapActive = false;
+                    mVX += mApp->mDPadX * SPEED;
+                }
+            }
         }
+        else
+        {
+            mDPadHoldTimerX = 0.0f;
+        }
+
+        // Y axis hold behavior.
+        if (mApp->mDPadY != 0.0f)
+        {
+            if (dpadYJustPressed)
+            {
+                mDPadHoldTimerY = 0.0f;
+            }
+            else
+            {
+                mDPadHoldTimerY += dt;
+
+                if (mDPadHoldTimerY >= DPAD_SMOOTH_DELAY)
+                {
+                    mDPadTileSnapActive = false;
+                    mVY += mApp->mDPadY * SPEED;
+                }
+            }
+        }
+        else
+        {
+            mDPadHoldTimerY = 0.0f;
+        }
+
+        mLastDPadX = mApp->mDPadX;
+        mLastDPadY = mApp->mDPadY;
     } 
     else 
     {
+        // Existing smooth logic for Zen Garden or when smooth D-pad is forced ON
         if (mVX == 0.0f) mVX = mApp->mDPadX * SPEED;
         if (mVY == 0.0f) mVY = mApp->mDPadY * SPEED;
+
+        mDPadHoldTimerX = 0.0f;
+        mDPadHoldTimerY = 0.0f;
+        mLastDPadX = mApp->mDPadX;
+        mLastDPadY = mApp->mDPadY;
+        mDPadTileSnapActive = false;
     }
 
     mX += mVX * dt;
@@ -139,7 +222,7 @@ void VirtualCursor::Update()
     bool oldHasGoldWaterCan = mHasGoldWaterCan;
     mHasGoldWaterCan = !mApp->mInShop && board && board->mCursorObject->mCursorType == CURSOR_TYPE_WATERING_CAN && mApp->mPlayerInfo->mPurchases[StoreItem::STORE_ITEM_GOLD_WATERINGCAN];
 
-    if (mIsMoving || mDPadSnapping || oldHasGoldWaterCan != mHasGoldWaterCan) {
+    if (mIsMoving || mDPadSnapping || mDPadTileSnapActive || oldHasGoldWaterCan != mHasGoldWaterCan) {
         UpdatePos();
         mDPadSnapping = false;
     }
@@ -263,8 +346,12 @@ void VirtualCursor::UpdateLawnMovement()
 
     if (mVX != 0.0f || mVY != 0.0f)
     {
+        // Joystick / smooth-held D-pad movement takes over.
+        mDPadTileSnapActive = false;
+
         mIsMoving = true;
         mStillTimer = 0;
+
         int mathTx = (int)((mX - lawnLeft) / cellW);
         int mathTy = (int)((mY - lawnTop) / cellH);
         mGridX = std::clamp(mathTx, 0, MAX_GRID_SIZE_X - 1);
@@ -273,9 +360,15 @@ void VirtualCursor::UpdateLawnMovement()
     else
     {
         mStillTimer++;
-        mIsMoving = (mStillTimer < 15);
+        mIsMoving = (mStillTimer < 15) || mDPadTileSnapActive;
         
-        if (!isZenGarden)
+        if (mDPadTileSnapActive)
+        {
+            // Keep the tap target alive until we actually land on it.
+            mGridX = std::clamp(mDPadTileSnapTargetX, 0, MAX_GRID_SIZE_X - 1);
+            mGridY = std::clamp(mDPadTileSnapTargetY, 0, gridSizeY - 1);
+        }
+        else if (!isZenGarden)
         {
             int boardPixelX = (int)mX - board->mX;
             int boardPixelY = (int)mY - board->mY;
@@ -329,8 +422,26 @@ void VirtualCursor::UpdateLawnMovement()
         float snapX = board->mX + board->GridToPixelX(mGridX, mGridY) + cellW / 2.0f;
         float snapY = board->mY + board->GridToPixelY(mGridX, mGridY) + cellH / 2.0f;
         
-        mX += (snapX - mX) * 10.0f * dt;
-        mY += (snapY - mY) * 10.0f * dt;
+        mX += (snapX - mX) * 15.0f * dt;
+        mY += (snapY - mY) * 15.0f * dt;
+
+        if (mDPadTileSnapActive)
+        {
+            float dx = snapX - mX;
+            float dy = snapY - mY;
+
+            // Close enough: commit exactly to the tile center.
+            if (dx * dx + dy * dy < 0.25f)
+            {
+                mX = snapX;
+                mY = snapY;
+                mGridX = mDPadTileSnapTargetX;
+                mGridY = mDPadTileSnapTargetY;
+                mDPadTileSnapActive = false;
+                mDPadSnapping = true;
+                mStillTimer = 0;
+            }
+        }
     }
 }
 

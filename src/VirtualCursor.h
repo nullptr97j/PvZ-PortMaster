@@ -34,6 +34,17 @@ public:
     int mStillTimer = 0;
 
     bool mDPadSnapping = false;
+    float mLastDPadX = 0.0f;
+    float mLastDPadY = 0.0f;
+    
+    float mDPadHoldTimerX = 0.0f;
+    float mDPadHoldTimerY = 0.0f;
+    
+    // Persistent one-tile D-pad snap target.
+    // This stays active until the cursor actually reaches the tile.
+    bool mDPadTileSnapActive = false;
+    int  mDPadTileSnapTargetX = 0;
+    int  mDPadTileSnapTargetY = 0;
 
 public:
     VirtualCursor(LawnApp* theApp);
