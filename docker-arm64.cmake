@@ -8,12 +8,15 @@ set(CMAKE_CXX_COMPILER aarch64-linux-gnu-g++)
 set(CMAKE_ASM_COMPILER aarch64-linux-gnu-gcc)
 
 # Standard cross-compile search configurations
-# Tell CMake to search for libraries/headers ONLY inside the target sysroot layouts
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
 set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
 
-# Configure multiarch search defaults for compiler flags
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -march=armv8-a")
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=armv8-a")
+# ── ARM64 CPU Tuning ──
+# cortex-a55 is the sweet spot for PortMaster: covers RGB30, RG353, RG405, Miyoo Mini+, etc.
+# It's still ARMv8.0-A compatible, so it runs on older devices like RG35XX (cortex-a53).
+# If you want maximum compatibility, use cortex-a53 instead.
+# If you only target newer devices (Retroid Pocket 4 Pro, Odin 2), you could use cortex-a76.
+set(CMAKE_C_FLAGS   "${CMAKE_C_FLAGS}   -mcpu=cortex-a53 -mtune=cortex-a53")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -mcpu=cortex-a53 -mtune=cortex-a53")
