@@ -189,6 +189,10 @@ LawnApp::~LawnApp()
 	}
 	ProcessSafeDeleteList();
 
+	if (mVirtualCursor) {
+		mWidgetManager->RemoveWidget(mVirtualCursor);
+	}
+
 	if (mTitleScreen)
 	{
 		mWidgetManager->RemoveWidget(mTitleScreen.get());
