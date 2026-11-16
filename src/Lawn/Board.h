@@ -254,8 +254,6 @@ public:
 	int   mControllerCursorY = 0;  // Tile Y (0-4)
 	int   mAutoCollectCooldown = 0;
 
-	int   mNumTangleKelp = 0;  // <-- ADD THIS
-
 	int   mCellW = 80;
 	int   mCellH;
 	int   mGridSizeY;
@@ -279,6 +277,8 @@ public:
 
 	void HandleShovelGrab();
 	bool HandleShovelUse();
+
+	void  							RecalculateTangleKelpTargets();
 
 	void							DisposeBoard();
 	int								CountSunBeingCollected();

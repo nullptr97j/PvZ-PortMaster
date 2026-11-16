@@ -369,6 +369,7 @@ bool Board::LoadGame(const std::string& theFileName)
 	mApp->ClearUpdateBacklog();
 	ResetFPSStats();
 	UpdateLayers();
+	RecalculateTangleKelpTargets();
 	return true;
 }
 
@@ -1329,7 +1330,6 @@ void Board::InitLevel()
 	mEnableGraveStones = false;
 	mSodPosition = 0;
 	mPrevBoardResult = mApp->mBoardResult;
-	mNumTangleKelp = 0;
 
 	GameMode aGameMode = mApp->mGameMode;
 	if (aGameMode != GameMode::GAMEMODE_TREE_OF_WISDOM && aGameMode != GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN)
@@ -1528,6 +1528,30 @@ void Board::InitLevel()
 
     mCellH = StageHas6Rows() ? 96 : 100;
     mGridSizeY = StageHas6Rows() ? 6 : 5;
+}
+
+void Board::RecalculateTangleKelpTargets()
+{
+    // Clear all flags first
+    for (Zombie* zombie : mZombies) {
+        if (!zombie->mDead) {
+            zombie->mIsTangleKelpTargeted = false;
+        }
+    }
+    
+    // Recalculate based on current kelp plants
+    for (Plant* plant : mPlants) {
+        if (plant->mDead || plant->mSeedType != SeedType::SEED_TANGLEKELP) {
+            continue;
+        }
+        
+        if (plant->mTargetZombieID >= 0) {
+            Zombie* target = ZombieTryToGet(plant->mTargetZombieID);
+            if (target && !target->mDead) {
+                target->mIsTangleKelpTargeted = true;
+            }
+        }
+    }
 }
 
 Reanimation* Board::CreateRakeReanim(float theRakeX, float theRakeY, int theRenderOrder)

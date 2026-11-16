@@ -481,7 +481,6 @@ void Plant::PlantInitialize(int theGridX, int theGridY, SeedType theSeedType, Se
 		PVZP_ASSERT(aBodyReanim);
 		aBodyReanim->SetTruncateDisappearingFrames();
 		PVZP_ASSERT(mBoard);
-    	mBoard->mNumTangleKelp++;
 	default:
 		break;
 	}
@@ -4935,7 +4934,6 @@ void Plant::Die()
 {
 	if (IsOnBoard() && mSeedType == SeedType::SEED_TANGLEKELP)
 	{
-		mBoard->mNumTangleKelp--;
 		Zombie* aZombie = mBoard->ZombieTryToGet(mTargetZombieID);
 		if (aZombie)
 		{
