@@ -76,4 +76,5 @@ fi
 
 ./pvz-portable \
     -resdir="../$OUT_DIR/" \
-    -savedir="../$OUT_DIR"
+    -savedir="../$OUT_DIR" \
+    -cheat

@@ -1710,6 +1710,20 @@ void CutScene::KeyDown(KeyCode theKey)
 		{
 			CancelIntro();
 		}
+		else if (IsInShovelTutorial()) {
+			switch (theKey) {
+				case KeyCode::KEYCODE_PAD_A:
+					mBoard->HandleShovelUse();
+				break;
+
+                case KeyCode::KEYCODE_PAD_B:
+                    mBoard->HandleShovelGrab();
+				break;
+
+				default:
+				break;
+			}
+		}
 	}
 }
 
