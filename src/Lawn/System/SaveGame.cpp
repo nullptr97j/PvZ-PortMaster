@@ -19,6 +19,7 @@
  * along with PvZ-Portable. If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <cstdint>
 #include "Music.h"
 #include "SaveGame.h"
 #include "../Board.h"
@@ -40,7 +41,6 @@
 #include "DataSync.h"
 #include "misc/Buffer.h"
 #include <algorithm>
-#include <cstdint>
 #include <memory>
 #include <type_traits>
 #include <vector>

@@ -159,6 +159,7 @@ public:
 	ReanimationID                   mMoweredReanimID;
 	ReanimationID                   mZombatarHeadReanimID;
 	int32_t                         mLastPortalX;
+	bool mIsTangleKelpTargeted = false;
 
 public:
 	Zombie();
@@ -373,7 +374,6 @@ public:
 	bool                            ZombiquariumFindClosestBrain();
 	void                            UpdateZombieGatlingHead();
 	void                            UpdateZombieSquashHead();
-	bool                            IsTanglekelpTarget();
 	bool                            HasYuckyFaceImage();
 	bool                            IsTangleKelpTarget();
 	bool                            IsFireResistant();

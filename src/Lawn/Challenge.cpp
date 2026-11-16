@@ -19,6 +19,7 @@
  * along with PvZ-Portable. If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <cstdint>
 #include "Coin.h"
 #include "Board.h"
 #include "LawnCommon.h"

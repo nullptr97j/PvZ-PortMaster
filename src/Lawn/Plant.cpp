@@ -1227,6 +1227,7 @@ void Plant::UpdateTanglekelp()
 			}
 
 			mTargetZombieID = mBoard->ZombieGetID(aZombie);
+			aZombie->mIsTangleKelpTargeted = true;
 		}
 	}
 	else

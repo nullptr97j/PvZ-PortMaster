@@ -1794,21 +1794,6 @@ void Zombie::UpdateZombiePolevaulter()
 	}
 }
 
-bool Zombie::IsTanglekelpTarget()
-{
-	for (Plant* aPlant : mBoard->mPlants)
-	{
-		if (aPlant->mDead)
-			continue;
-		if (aPlant->mSeedType == SeedType::SEED_TANGLEKELP && aPlant->mTargetZombieID == mBoard->ZombieGetID(this))
-		{
-			return true;
-		}
-	}
-
-	return false;
-}
-
 void Zombie::UpdateZombieDolphinRider()
 {
 	if (IsTangleKelpTarget())
@@ -1857,7 +1842,7 @@ void Zombie::UpdateZombieDolphinRider()
 			return;
 		}
 
-		if (mHasHead && !IsTanglekelpTarget())
+		if (mHasHead && !IsTangleKelpTarget())
 		{
 			Plant* aPlant = FindPlantTarget(ZombieAttackType::ATTACKTYPE_VAULT);
 			if (aPlant)
@@ -8423,20 +8408,7 @@ void Zombie::HitIceTrap()
 
 bool Zombie::IsTangleKelpTarget()
 {
-	if (mZombieHeight == ZombieHeight::HEIGHT_DRAGGED_UNDER)
-		return true;
-
-	for (Plant* aPlant : mBoard->mPlants)
-	{
-		if (aPlant->mDead)
-			continue;
-		if (aPlant->mSeedType == SeedType::SEED_TANGLEKELP && aPlant->mTargetZombieID == mBoard->ZombieGetID(this))
-		{
-			return true;
-		}
-	}
-
-	return false;
+	return mIsTangleKelpTargeted;
 }
 
 bool Zombie::IsSquashTarget(Plant* theExcept)
