@@ -26,7 +26,6 @@
 #define __IMAGELIB_H__
 
 #include <cstdint>
-#include <memory>
 #include <string>
 
 namespace ImageLib
@@ -37,7 +36,8 @@ class Image
 public:
 	int						mWidth;
 	int						mHeight;
-	std::unique_ptr<uint32_t[]>	mBits;
+	uint32_t*				mBits;
+	bool					mStbLoaded; // Flag to track stb_image allocation
 
 public:
 	Image();
@@ -51,12 +51,18 @@ public:
 bool WriteJPEGImage(const std::string& theFileName, Image* theImage);
 bool WritePNGImage(const std::string& theFileName, Image* theImage);
 bool WriteTGAImage(const std::string& theFileName, Image* theImage);
+
 extern int gAlphaComposeColor;
 extern bool gAutoLoadAlpha;
-extern bool gIgnoreJPEG2000Alpha;  // I've noticed alpha in jpeg2000's that shouldn't have alpha so this defaults to true
+extern bool gIgnoreJPEG2000Alpha;
 
 Image* GetImage(const std::string& theFileName, bool lookForAlphaImage = true);
 
+// PortMaster: In-memory image support
+void RegisterMemoryImage(const std::string& theName, const unsigned char* theData, int theLength);
+
+Image* GetImageFromMemory(const unsigned char* rawData, int dataLength);
+
 }
 
-#endif //__IMAGELIB_H__
+#endif // __IMAGELIB_H__

@@ -32,7 +32,7 @@
 #include <format>
 #include "PvzpDebug.h"
 #include "Definition.h"
-#include "zlib.h"
+#include "miniz.h"
 #include "paklib/PakInterface.h"
 #include "misc/PerfTimer.h"
 #include "misc/XMLParser.h"
