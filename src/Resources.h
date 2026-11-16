@@ -1688,6 +1688,11 @@ namespace Sexy
 	extern Image* IMAGE_ZOMBIE_SEAWEED;
 	extern Image* IMAGE_ZOMBOSS_PARTICLES;
 
+	// Controller-specific images
+	extern Image* IMAGE_CURSOR;
+	extern Image* IMAGE_SELECTOR_CORNER;
+	extern Image* IMAGE_CONTROLLER_ICON;
+
 	// LoadingSounds Resources
 	extern intptr_t SOUND_ACHIEVEMENT;
 	extern intptr_t SOUND_AWOOGA;

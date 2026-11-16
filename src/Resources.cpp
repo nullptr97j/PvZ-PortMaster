@@ -1961,6 +1961,10 @@ bool Sexy::ExtractLoadingImagesResources(ResourceManager* theManager)
 		IMAGE_ZOMBIE_NOTE_SMALL = aMgr.GetImageThrow("IMAGE_ZOMBIE_NOTE_SMALL");
 		IMAGE_ZOMBIE_SEAWEED = aMgr.GetImageThrow("IMAGE_ZOMBIE_SEAWEED");
 		IMAGE_ZOMBOSS_PARTICLES = aMgr.GetImageThrow("IMAGE_ZOMBOSS_PARTICLES");
+
+     	IMAGE_CURSOR = aMgr.GetImageThrow("IMAGE_CURSOR");
+		IMAGE_SELECTOR_CORNER = aMgr.GetImageThrow("IMAGE_SELECTOR_CORNER");
+		IMAGE_CONTROLLER_ICON = aMgr.GetImageThrow("IMAGE_CONTROLLER_ICON");
 	}
 	catch (ResourceManagerException&)
 	{
