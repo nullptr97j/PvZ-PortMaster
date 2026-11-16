@@ -49,7 +49,8 @@ SDLSoundManager::SDLSoundManager()
 	}
 	mInitializedMixer = true;
 
-	SDL_AudioSpec aSpec = { SDL_AUDIO_F32, 2, 44100 };
+	//SDL_AudioSpec aSpec = { SDL_AUDIO_F32, 2, 44100 };
+	SDL_AudioSpec aSpec = { SDL_AUDIO_S16, 2, 22050 };
 	mMixer = MIX_CreateMixerDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &aSpec);
 	if (mMixer == nullptr)
 	{
