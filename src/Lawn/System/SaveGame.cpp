@@ -30,7 +30,7 @@
 #include "../../ConstEnums.h"
 #include "../MessageWidget.h"
 #include "../../PvzpLib/Trail.h"
-#include "zlib.h"
+#include "../PvzpLib/miniz.h"
 #include "../../PvzpLib/Attachment.h"
 #include "../../PvzpLib/Reanimator.h"
 #include "../../PvzpLib/PvzpParticle.h"
@@ -89,7 +89,8 @@ enum SaveChunkTypeV4
 	SAVE4_CHUNK_SEEDBANK = 17,
 	SAVE4_CHUNK_SEEDPACKETS = 18,
 	SAVE4_CHUNK_CHALLENGE = 19,
-	SAVE4_CHUNK_MUSIC = 20
+	SAVE4_CHUNK_MUSIC = 20,
+	SAVE4_CHUNK_CONTROLLER_STATE = 25
 };
 
 static constexpr const uint32_t SAVE4_CHUNK_VERSION = 1U;
@@ -1935,6 +1936,17 @@ static void SyncMusicPortable(PortableSaveContext& theContext, Board* theBoard)
 	SyncSingleObjectTLV(theContext, *theBoard->mApp->mMusic, SyncMusicTailPortable);
 }
 
+static void SyncControllerStatePortable(PortableSaveContext& theContext, Board* theBoard)
+{
+    theContext.SyncInt32(theBoard->mSelectedSeedIndex);
+    theContext.SyncInt32(theBoard->mControllerCursorX);
+    theContext.SyncInt32(theBoard->mControllerCursorY);
+    theContext.SyncInt32(theBoard->mCellW);
+    theContext.SyncInt32(theBoard->mCellH);
+    theContext.SyncInt32(theBoard->mGridSizeY);
+    theContext.SyncBool(theBoard->mShovelMode);
+}
+
 static void SyncBoardPortable(PortableSaveContext& theContext, Board* theBoard)
 {
 	SyncBoardBasePortable(theContext, theBoard);
@@ -1957,6 +1969,7 @@ static void SyncBoardPortable(PortableSaveContext& theContext, Board* theBoard)
 	SyncSeedPacketsPortable(theContext, theBoard);
 	SyncChallengePortable(theContext, theBoard);
 	SyncMusicPortable(theContext, theBoard);
+	SyncControllerStatePortable(theContext, theBoard);
 }
 
 
@@ -2006,6 +2019,9 @@ static ChunkSyncFn GetChunkSyncFn(uint32_t theChunkType)
 		return SyncChallengePortable;
 	case SAVE4_CHUNK_MUSIC:
 		return SyncMusicPortable;
+
+	case SAVE4_CHUNK_CONTROLLER_STATE:
+		return SyncControllerStatePortable;
 	default:
 		return nullptr;
 	}
@@ -2813,6 +2829,7 @@ bool LawnSaveGame(Board* theBoard, const std::string& theFilePath)
 	if (!WriteChunkV4(aPayload, SAVE4_CHUNK_SEEDPACKETS, theBoard)) return false;
 	if (!WriteChunkV4(aPayload, SAVE4_CHUNK_CHALLENGE, theBoard)) return false;
 	if (!WriteChunkV4(aPayload, SAVE4_CHUNK_MUSIC, theBoard)) return false;
+	if (!WriteChunkV4(aPayload, SAVE4_CHUNK_CONTROLLER_STATE, theBoard)) return false;
 
 	SaveFileHeaderV4 aHeader{};
 	memcpy(aHeader.mMagic, SAVE_FILE_MAGIC_V4, sizeof(aHeader.mMagic));
