@@ -22,10 +22,12 @@
  * along with PvZ-Portable. If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <iostream>
 #include <memory>
 #include <cassert>
 #include <format>
 #include "ResourceManager.h"
+#include "Common.h"
 #include "XMLParser.h"
 #include "sound/SoundManager.h"
 #include "graphics/GLImage.h"
@@ -100,6 +102,8 @@ void ResourceManager::DeleteResources(ResMap &theMap, const std::string &theGrou
 
 void ResourceManager::DeleteResources(const std::string &theGroup)
 {
+	LogInfoLn("{} has been deallocated", theGroup);
+
 	DeleteResources(mImageMap,theGroup);
 	DeleteResources(mSoundMap,theGroup);
 	DeleteResources(mFontMap,theGroup);

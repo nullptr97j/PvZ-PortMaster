@@ -183,6 +183,7 @@ public:
     void InjectImageDescriptor(const std::string& theGroup, const std::string& theId, const std::string& theMemoryKey);
     virtual void SetControllerMode(bool enabled) override; // Ensure this is declared
 
+	void                            ReleaseGameSelectorResources();
 	bool							KillNewOptionsDialog();
 	void							GotFocus() override;
 	void							LostFocus() override;

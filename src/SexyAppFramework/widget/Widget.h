@@ -50,6 +50,7 @@ public:
 	Insets					mMouseInsets;
 	bool					mDoFinger;
 	bool					mWantsFocus;
+	bool                    mReleaseResourcesOnClose = true;
 
 	Widget*					mTabPrev;
 	Widget*					mTabNext;
@@ -58,6 +59,7 @@ public:
 
 	std::vector<std::string> mLoadedResourceNames; // headshot2017: for unloading resources on destructor
 
+	void ReleaseTrackedResources();
 	void					WidgetRemovedHelper();
 
 public:

@@ -1334,6 +1334,7 @@ void Board::InitLevel()
 	GameMode aGameMode = mApp->mGameMode;
 	if (aGameMode != GameMode::GAMEMODE_TREE_OF_WISDOM && aGameMode != GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN)
 	{
+		mApp->ReleaseGameSelectorResources();
 		mApp->mMusic->StopAllMusic();
 	}
 	mLevel = mApp->IsAdventureMode() ? mApp->mPlayerInfo->mLevel : 0;

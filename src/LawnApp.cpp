@@ -24,6 +24,7 @@
 #include <cstdio>
 #include <format>
 #include "LawnApp.h"
+#include "Common.h"
 #include "PvzpLib/PvzpCommon.h"
 #include "Resources.h"
 #include "Lawn/LawnCommon.h"
@@ -427,8 +428,14 @@ bool LawnApp::TryLoadGame()
 
 		KillBoard();
 	}
-
 	return false;
+}
+
+void LawnApp::ReleaseGameSelectorResources() {
+	std::vector<std::string> loadedResourceNames;
+	loadedResourceNames.push_back("DelayLoad_Zombatar");
+	loadedResourceNames.push_back("DelayLoad_Almanac");
+	mResourceManager->ReleaseTrackedResources(loadedResourceNames);
 }
 
 void LawnApp::NewGame()

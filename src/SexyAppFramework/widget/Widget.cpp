@@ -30,6 +30,7 @@
 #include "SexyAppBase.h"
 #include "misc/Debug.h"
 #include "misc/ResourceManager.h"
+#include <iostream>
 #include <memory>
 
 using namespace Sexy;
@@ -54,6 +55,11 @@ Widget::Widget()
 
 Widget::~Widget()
 {
+	if (mReleaseResourcesOnClose)
+		ReleaseTrackedResources();
+}
+
+void Widget::ReleaseTrackedResources() {
 	gSexyAppBase->mResourceManager->ReleaseTrackedResources(mLoadedResourceNames);
 }
 
