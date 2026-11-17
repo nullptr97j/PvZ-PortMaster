@@ -480,7 +480,6 @@ void Plant::PlantInitialize(int theGridX, int theGridY, SeedType theSeedType, Se
 	case SeedType::SEED_TANGLEKELP:
 		PVZP_ASSERT(aBodyReanim);
 		aBodyReanim->SetTruncateDisappearingFrames();
-		PVZP_ASSERT(mBoard);
 	default:
 		break;
 	}
