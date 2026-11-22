@@ -237,6 +237,7 @@ Board::Board(LawnApp* theApp)
 		mStoreButton->SetLabel("[GET_FULL_VERSION_BUTTON]");
 	}
 
+	RebuildPlantGridCache();
 }
 
 Board::~Board() = default;
