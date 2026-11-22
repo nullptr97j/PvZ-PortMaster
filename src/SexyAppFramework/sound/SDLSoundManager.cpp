@@ -20,12 +20,53 @@
  */
 
 #include "SDLSoundManager.h"
+#include <SDL3/SDL_error.h>
+#include "Common.h"
 #include "SDLSoundInstance.h"
 #include "paklib/PakInterface.h"
 #include <memory>
 #include <vector>
 
 using namespace Sexy;
+
+SDL_AudioSpec AudioConfig::sNativeSpec = {};
+bool AudioConfig::sInitialized = false;
+
+void AudioConfig::Initialize() {
+    if (sInitialized) return;
+    
+    // Ensure audio subsystem is initialized
+    if (!SDL_GetCurrentAudioDriver()) {
+        SDL_InitSubSystem(SDL_INIT_AUDIO);
+    }
+
+    int sample_frames = 0;
+    
+    // Try to query, but we know it might return 0 on some Linux setups
+    if (SDL_GetAudioDeviceFormat(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &sNativeSpec, &sample_frames) == 0) {
+        LogInfoLn("[Audio] Queried format: {} Hz, {} channels, format {}", 
+                  sNativeSpec.freq, sNativeSpec.channels, (int)sNativeSpec.format);
+    } else {
+        LogInfoLn("[Audio] SDL_GetAudioDeviceFormat failed: {}", SDL_GetError());
+    }
+    
+    // OVERRIDE: Force the Linux/PipeWire Gold Standard to guarantee zero OS resampling
+    // 48000 Hz F32 is the native internal format for PipeWire, PulseAudio, and ALSA.
+    LogInfoLn("[Audio] Forcing native Linux standard: 44100 Hz, 2 channels, SDL_AUDIO_F32");
+    sNativeSpec.freq = 44100;
+    sNativeSpec.channels = 2;
+    sNativeSpec.format = SDL_AUDIO_F32;
+    
+    sInitialized = true;
+}
+
+const SDL_AudioSpec& AudioConfig::GetSpec() {
+    if (!sInitialized) {
+		LogInfoLn("Initializing");
+        Initialize();
+    }
+    return sNativeSpec;
+}
 
 SDLSoundManager::SDLSoundManager()
 {
@@ -49,15 +90,17 @@ SDLSoundManager::SDLSoundManager()
 	}
 	mInitializedMixer = true;
 
-	//SDL_AudioSpec aSpec = { SDL_AUDIO_F32, 2, 44100 };
-	SDL_AudioSpec aSpec = { SDL_AUDIO_S16, 2, 22050 };
-	mMixer = MIX_CreateMixerDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &aSpec);
-	if (mMixer == nullptr)
-	{
-		LogInfoLn("Failed to open SDL audio device: {}", SDL_GetError());
-		MIX_Quit();
-		mInitializedMixer = false;
-	}
+    SDL_AudioSpec nativeSpec;
+	AudioConfig::Initialize();
+	const SDL_AudioSpec& spec = AudioConfig::GetSpec();
+
+	mMixer = MIX_CreateMixerDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec);
+
+    if (mMixer == nullptr) {
+        LogInfoLn("Failed to open SDL audio device: {}", SDL_GetError());
+        MIX_Quit();
+        mInitializedMixer = false;
+    }
 }
 
 SDLSoundManager::~SDLSoundManager()

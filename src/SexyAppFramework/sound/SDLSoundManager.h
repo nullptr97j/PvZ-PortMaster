@@ -31,6 +31,14 @@
 namespace Sexy
 {
 
+struct AudioConfig {
+    static SDL_AudioSpec sNativeSpec;
+    static bool sInitialized;
+
+    static void Initialize();
+    static const SDL_AudioSpec& GetSpec();
+};
+
 class SDLSoundInstance;
 
 class SDLSoundManager : public SoundManager

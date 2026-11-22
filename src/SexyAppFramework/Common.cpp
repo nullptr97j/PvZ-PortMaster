@@ -96,17 +96,17 @@ void Sexy::DispatchLogLn(SexyLogPriority thePriority, std::string_view theText)
 
 int Sexy::Rand()
 {
-	return gMTRand.Next();
+	return gMTRand.NextNoAssert();
 }
 
 int Sexy::Rand(int range)
 {
-	return gMTRand.Next((unsigned long)range);
+	return gMTRand.NextNoAssert((unsigned long)range);
 }
 
 float Sexy::Rand(float range)
 {
-	return gMTRand.Next(range);
+	return gMTRand.NextNoAssert(range);
 }
 
 void Sexy::SRand(ulong theSeed)

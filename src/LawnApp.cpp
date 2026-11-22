@@ -87,6 +87,13 @@ bool gFastMo = false;
 LawnApp* gLawnApp = nullptr;
 int gSlowMoCounter = 0;
 
+#include "SexyAppFramework/misc/MTRand.h"
+
+// Global RNG instance for the entire game
+namespace Sexy {
+    MTRand gGameRand;
+}
+
 static bool HasUnshownAchievements(PlayerInfo* thePlayerInfo)
 {
 	if (thePlayerInfo == nullptr)
@@ -2991,8 +2998,8 @@ void LawnApp::DrawCrazyDave(Graphics* g)
 		if (aBubbleText.find("{SHAKE}") != std::string::npos)
 		{
 			aBubbleText = PvzpReplaceString(aBubbleText, "{SHAKE}", "");
-			aRect.mX += rand() % 2;
-			aRect.mY += rand() % 2;
+			aRect.mX += Sexy::Rand() % 2;
+			aRect.mY += Sexy::Rand() % 2;
 		}
 
 		bool clickToContinue = true;

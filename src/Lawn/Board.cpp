@@ -19,6 +19,7 @@
  * along with PvZ-Portable. If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "Lawn/Board.h"
 #include <time.h>
 #include <algorithm>
 #include <SDL3/SDL.h>
@@ -235,9 +236,69 @@ Board::Board(LawnApp* theApp)
 		mStoreButton->mBtnNoDraw = true;
 		mStoreButton->SetLabel("[GET_FULL_VERSION_BUTTON]");
 	}
+
 }
 
 Board::~Board() = default;
+
+void Board::UpdatePlantGridCache(Plant* thePlant)
+{
+    if (!thePlant) return;
+    
+    int col = thePlant->mPlantCol;
+    int row = thePlant->mRow;
+    
+    // Safety bounds check
+    if (col < 0 || col >= MAX_GRID_SIZE_X || row < 0 || row >= MAX_GRID_SIZE_Y)
+        return;
+
+    bool isValid = !thePlant->mDead && !thePlant->NotOnGround();
+
+    if (thePlant->mSeedType == SeedType::SEED_FLOWERPOT)
+    {
+        mFlowerPotGrid[row][col] = isValid ? thePlant : nullptr;
+    }
+    else if (thePlant->mSeedType == SeedType::SEED_PUMPKINSHELL)
+    {
+        mPumpkinGrid[row][col] = isValid ? thePlant : nullptr;
+    }
+}
+
+void Board::RebuildPlantGridCache()
+{
+    // Clear the cache first
+    for (int y = 0; y < MAX_GRID_SIZE_Y; y++)
+    {
+        for (int x = 0; x < MAX_GRID_SIZE_X; x++)
+        {
+            mFlowerPotGrid[y][x] = nullptr;
+            mPumpkinGrid[y][x] = nullptr;
+        }
+    }
+
+    // Rebuild from existing plants
+    for (Plant* aPlant : mPlants)
+    {
+        if (aPlant && !aPlant->mDead && !aPlant->NotOnGround())
+        {
+            int col = aPlant->mPlantCol;
+            int row = aPlant->mRow;
+            
+            // Safety bounds check
+            if (col >= 0 && col < MAX_GRID_SIZE_X && row >= 0 && row < MAX_GRID_SIZE_Y)
+            {
+                if (aPlant->mSeedType == SeedType::SEED_FLOWERPOT)
+                {
+                    mFlowerPotGrid[row][col] = aPlant;
+                }
+                else if (aPlant->mSeedType == SeedType::SEED_PUMPKINSHELL)
+                {
+                    mPumpkinGrid[row][col] = aPlant;
+                }
+            }
+        }
+    }
+}
 
 void BoardInitForPlayer()
 {
@@ -370,6 +431,7 @@ bool Board::LoadGame(const std::string& theFileName)
 	ResetFPSStats();
 	UpdateLayers();
 	RecalculateTangleKelpTargets();
+	RebuildPlantGridCache();
 	return true;
 }
 
@@ -2136,35 +2198,35 @@ Plant* Board::AddPlant(int theGridX, int theGridY, SeedType theSeedType, SeedTyp
 		mMushroomsUsed = true;
 	}
 
+	UpdatePlantGridCache(aPlant);
 	return aPlant;
 }
 
 Plant* Board::GetPumpkinAt(int theGridX, int theGridY)
 {
-	for (Plant* aPlant : mPlants)
-	{
-		if (aPlant->mDead)
-			continue;
-		if (aPlant->mPlantCol == theGridX && aPlant->mRow == theGridY && !aPlant->NotOnGround() && aPlant->mSeedType == SeedType::SEED_PUMPKINSHELL)
-		{
-			return aPlant;
+    if (theGridX >= 0 && theGridX < MAX_GRID_SIZE_X && theGridY >= 0 && theGridY < MAX_GRID_SIZE_Y)
+    {
+        Plant* cached = mPumpkinGrid[theGridY][theGridX];
+        if (cached && !cached->mDead && !cached->NotOnGround()) {
+            return cached;
 		}
-	}
-	return nullptr;
+		return nullptr;
+    }
+    return nullptr;
 }
 
 Plant* Board::GetFlowerPotAt(int theGridX, int theGridY)
 {
-	for (Plant* aPlant : mPlants)
-	{
-		if (aPlant->mDead)
-			continue;
-		if (aPlant->mPlantCol == theGridX && aPlant->mRow == theGridY && !aPlant->NotOnGround() && aPlant->mSeedType == SeedType::SEED_FLOWERPOT)
-		{
-			return aPlant;
+    // Fast O(1) cache lookup
+    if (theGridX >= 0 && theGridX < MAX_GRID_SIZE_X && theGridY >= 0 && theGridY < MAX_GRID_SIZE_Y)
+    {
+        Plant* cached = mFlowerPotGrid[theGridY][theGridX];
+        if (cached && !cached->mDead && !cached->NotOnGround()) {
+            return cached;
 		}
-	}
-	return nullptr;
+		return nullptr;
+    }
+    return nullptr;
 }
 
 void Board::GetPlantsOnLawn(int theGridX, int theGridY, PlantsOnLawn* thePlantOnLawn)

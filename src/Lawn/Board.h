@@ -259,9 +259,15 @@ public:
 	int   mGridSizeY;
 	bool  mShovelMode = false;
 
+	Plant* mFlowerPotGrid[MAX_GRID_SIZE_Y][MAX_GRID_SIZE_X];
+    Plant* mPumpkinGrid[MAX_GRID_SIZE_Y][MAX_GRID_SIZE_X];
+
 public:
 	Board(LawnApp* theApp);
 	~Board() override;
+
+	void 				UpdatePlantGridCache(Plant* thePlant);
+    void 				RebuildPlantGridCache();
 
 	void 				AutoCollectNearby();
 	bool                AutoCollectSeedPacket();

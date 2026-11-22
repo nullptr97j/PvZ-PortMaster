@@ -21,6 +21,7 @@
 
 #include "OpenMptMusic.h"
 #include "Common.h"
+#include "sound/SDLSoundManager.h"
 #include <algorithm>
 
 using namespace Sexy;
@@ -54,11 +55,12 @@ bool OpenMptMusic::Load(const void* theData, size_t theSize, int theSampleRate)
 		return false;
 	}
 
-	mSampleRate = theSampleRate;
+    const SDL_AudioSpec& spec = AudioConfig::GetSpec();
+    mSampleRate = spec.freq;
 	openmpt_module_set_repeat_count(mModule, -1);
 	openmpt_module_ctl_set_boolean(mModule, "seek.sync_samples", 0);
 
-	SDL_AudioSpec aSpec = { SDL_AUDIO_F32, 2, mSampleRate };
+    SDL_AudioSpec aSpec = { spec.format, spec.channels, mSampleRate };
 	mStream = SDL_CreateAudioStream(&aSpec, &aSpec);
 	if (mStream == nullptr)
 		return false;

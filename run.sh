@@ -6,7 +6,7 @@ BUILD_DIR="${BUILD_DIR:-build}"
 OUT_DIR="${OUT_DIR:-out}"
 
 # Build configuration
-BUILD_TYPE="${BUILD_TYPE:-Release}"
+BUILD_TYPE="${BUILD_TYPE:-Debug}"
 LOW_MEMORY="${LOW_MEMORY:-ON}"
 PVZ_DEBUG="${PVZ_DEBUG:-ON}"
 
@@ -74,7 +74,7 @@ if [[ "$TSAN" == "1" ]]; then
     export TSAN_OPTIONS="suppressions=../out/tsan_suppressions.txt"
 fi
 
-./pvz-portable \
+perf record -g ./pvz-portable \
     -resdir="../$OUT_DIR/" \
     -savedir="../$OUT_DIR" \
     -cheat

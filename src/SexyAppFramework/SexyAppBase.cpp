@@ -3418,8 +3418,6 @@ void SexyAppBase::Init()
 		}
 	}
 
-	srand(SDL_GetTicks());
-
 	mIsWideWindow = sizeof(char) > 1;
 
 	// Let app do something before showing window, or switching to fullscreen mode

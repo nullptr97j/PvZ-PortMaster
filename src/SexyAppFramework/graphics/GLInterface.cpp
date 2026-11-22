@@ -169,7 +169,7 @@ static void GfxSubmit()
 	if (gDrawCommands.empty()) return;
 
 	glBindBuffer(GL_ARRAY_BUFFER, gVbo);
-	glBufferData(GL_ARRAY_BUFFER, sizeof(GLVertex) * gNumVertices, gVertices.data(), GL_DYNAMIC_DRAW);
+    glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(GLVertex) * gNumVertices, gVertices.data());
 	glActiveTexture(GL_TEXTURE0);
 	for (const auto& command : gDrawCommands)
 	{
@@ -856,30 +856,40 @@ void TextureData::Blt(float theX, float theY, const Rect& theSrcRect, const Colo
 	float uvb[4];
 
 	srcY = srcTop; dstY = theY;
-	while (srcY < srcBottom)
-	{
-		srcX = srcLeft; dstX = theX;
-		while (srcX < srcRight)
-		{
-			w = srcRight - srcX; h = srcBottom - srcY;
-			GLuint &tex = GetTexture(srcX, srcY, w, h, u1, v1, u2, v2, uvb);
-			float x = dstX, y = dstY;
-
-			GLVertex v[4] = {
-				{ x,     y,     0, aColor, u1, v1 },
-				{ x,     y + h, 0, aColor, u1, v2 },
-				{ x + w, y,     0, aColor, u2, v1 },
-				{ x + w, y + h, 0, aColor, u2, v2 },
-			};
-			GfxBindTexture(tex, uvb);
-			GfxBegin(GL_TRIANGLE_STRIP);
-			GfxAddVertices(v, 4);
-			GfxEnd();
-
-			srcX += w; dstX += w;
-		}
-		srcY += h; dstY += h;
-	}
+    
+    GLuint lastTex = 0;
+    GfxBegin(GL_TRIANGLES); // <-- Use TRIANGLES to allow batching disconnected quads
+    
+    while (srcY < srcBottom) {
+        srcX = srcLeft; dstX = theX;
+        while (srcX < srcRight) {
+            w = srcRight - srcX; h = srcBottom - srcY;
+            GLuint &tex = GetTexture(srcX, srcY, w, h, u1, v1, u2, v2, uvb);
+            
+            // Only flush if texture actually changed
+            if (tex != lastTex) {
+                GfxEnd(); // Push previous batch
+                GfxBindTexture(tex, uvb);
+                GfxBegin(GL_TRIANGLES);
+                lastTex = tex;
+            }
+            
+            float x = dstX, y = dstY;
+            // 6 vertices for 2 triangles (GL_TRIANGLES)
+            GLVertex v[6] = {
+                { x,     y,     0, aColor, u1, v1 },
+                { x,     y + h, 0, aColor, u1, v2 },
+                { x + w, y + h, 0, aColor, u2, v2 },
+                { x,     y,     0, aColor, u1, v1 },
+                { x + w, y + h, 0, aColor, u2, v2 },
+                { x + w, y,     0, aColor, u2, v1 },
+            };
+            GfxAddVertices(v, 6);
+            srcX += w; dstX += w;
+        }
+        srcY += h; dstY += h;
+    }
+    GfxEnd();
 }
 
 static inline float GetCoord(const GLVertex& v, int n)
@@ -942,27 +952,60 @@ struct PointClipper
 
 static void DrawPolyClipped(const Rect *clip, const VertexList &list)
 {
-	VertexList l1, l2;
-	l1 = list;
-
-	int left = clip->mX, top = clip->mY;
-	int right = left + clip->mWidth, bottom = top + clip->mHeight;
-
-	VertexList *in = &l1, *out = &l2;
-	PointClipper<std::less<float>>          lc;
-	PointClipper<std::greater_equal<float>> gc;
-
-	lc.ClipPoints(0, left,   *in, *out); std::swap(in, out); out->clear();
-	lc.ClipPoints(1, top,    *in, *out); std::swap(in, out); out->clear();
-	gc.ClipPoints(0, right,  *in, *out); std::swap(in, out); out->clear();
-	gc.ClipPoints(1, bottom, *in, *out);
-
-	if (out->size() >= 3)
-	{
-		GfxBegin(GL_TRIANGLE_FAN);
-		GfxAddVertices(*out);
-		GfxEnd();
-	}
+    constexpr int MAX_CLIP_VERTS = 128;
+    GLVertex buf1[MAX_CLIP_VERTS];
+    GLVertex buf2[MAX_CLIP_VERTS];
+    
+    int count1 = (int)list.size();
+    if (count1 > MAX_CLIP_VERTS) count1 = MAX_CLIP_VERTS;
+    memcpy(buf1, list.mVerts, sizeof(GLVertex) * count1);
+    
+    GLVertex *in = buf1, *out = buf2;
+    int *inCount = &count1;
+    int count2 = 0;
+    int *outCount = &count2;
+    
+    int left = clip->mX, top = clip->mY;
+    int right = left + clip->mWidth, bottom = top + clip->mHeight;
+    
+    auto ClipEdge = [&](int n, float clipVal, auto pred) {
+        *outCount = 0;
+        if (*inCount >= 2) {
+            auto ProcessEdge = [&](const GLVertex& v1, const GLVertex& v2) {
+                bool c1 = pred(GetCoord(v1, n), clipVal);
+                bool c2 = pred(GetCoord(v2, n), clipVal);
+                
+                if (!c1 && !c2) {
+                    out[(*outCount)++] = v2;
+                } else if (!c1 && c2) {
+                    float t = (clipVal - GetCoord(v1, n)) / (GetCoord(v2, n) - GetCoord(v1, n));
+                    out[(*outCount)++] = Interpolate(v1, v2, t);
+                } else if (c1 && !c2) {
+                    float t = (clipVal - GetCoord(v1, n)) / (GetCoord(v2, n) - GetCoord(v1, n));
+                    out[(*outCount)++] = Interpolate(v1, v2, t);
+                    out[(*outCount)++] = v2;
+                }
+            };
+            
+            ProcessEdge(in[*inCount - 1], in[0]);
+            for (int i = 0; i < *inCount - 1; i++) {
+                ProcessEdge(in[i], in[i + 1]);
+            }
+        }
+        std::swap(in, out);
+        std::swap(inCount, outCount);
+    };
+    
+    ClipEdge(0, (float)left,   std::less<float>());
+    ClipEdge(1, (float)top,    std::less<float>());
+    ClipEdge(0, (float)right,  std::greater_equal<float>());
+    ClipEdge(1, (float)bottom, std::greater_equal<float>());
+    
+    if (*inCount >= 3) {
+        GfxBegin(GL_TRIANGLE_FAN);
+        GfxAddVertices(in, *inCount);
+        GfxEnd();
+    }
 }
 
 static void DoPolyTextureClip(VertexList &list)

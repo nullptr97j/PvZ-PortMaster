@@ -26,6 +26,7 @@
 #include "../GameConstants.h"
 #include "graphics/Graphics.h"
 #include "graphics/GLInterface.h"
+#include "misc/MTRand.h"
 #include <algorithm>
 #include <format>
 
@@ -33,6 +34,9 @@ int gParticleDefCount;
 std::unique_ptr<PvzpParticleDefinition[]> gParticleDefArray;
 int gParticleParamArraySize;
 const ParticleParams* gParticleParamArray;
+
+static unsigned int sLastParticleSeed = 0;
+static Sexy::MTRand sParticleRand;
 
 constinit const ParticleParams gLawnParticleArray[ParticleEffect::NUM_PARTICLES] = {
 	{ .mParticleEffect = ParticleEffect::PARTICLE_MELONSPLASH, .mParticleFileName = "particles/MelonImpact.xml" },
@@ -531,45 +535,35 @@ void PvzpParticleEmitter::UpdateParticleField(PvzpParticle* theParticle, Particl
 			theParticle->mVelocity.y *= -aCollisionReflect;
 		}
 		break;
-	case ParticleFieldType::FIELD_SHAKE:
-	{
-		float aLastX = FloatTrackEvaluateFromLastTime(theParticleField->mX, theParticle->mParticleLastTimeValue, aInterpX);
-		float aLastY = FloatTrackEvaluateFromLastTime(theParticleField->mY, theParticle->mParticleLastTimeValue, aInterpY);
-		// undo the previous frame's shake offset
-		int aLastRandSeed = theParticle->mParticleAge - 1;
-		if (aLastRandSeed == -1)
-			aLastRandSeed = theParticle->mParticleDuration - 1;
-		const unsigned int aLastSeed = static_cast<unsigned int>(aLastRandSeed * reinterpret_cast<uintptr_t>(theParticle));
-		PvzpParticleShakeCache& aShakeCache = mParticleSystem->mParticleHolder->GetShakeCache(theParticle);
-		int aLastRandomX;
-		int aLastRandomY;
-		if (aShakeCache.mValid && aShakeCache.mSeed == aLastSeed)
-		{
-			aLastRandomX = aShakeCache.mRandomX;
-			aLastRandomY = aShakeCache.mRandomY;
-		}
-		else
-		{
-			srand(aLastSeed);
-			aLastRandomX = rand();
-			aLastRandomY = rand();
-		}
-		theParticle->mPosition.x -= aLastX * (static_cast<float>(aLastRandomX) / static_cast<float>(RAND_MAX) * 2.0f - 1.0f);
-		theParticle->mPosition.y -= aLastY * (static_cast<float>(aLastRandomY) / static_cast<float>(RAND_MAX) * 2.0f - 1.0f);
-		// apply this frame's random shake offset
-		const unsigned int aCurrentSeed = static_cast<unsigned int>(theParticle->mParticleAge * reinterpret_cast<uintptr_t>(theParticle));
-		srand(aCurrentSeed);
-		const int aCurrentRandomX = rand();
-		const int aCurrentRandomY = rand();
-		theParticle->mPosition.x += x * (static_cast<float>(aCurrentRandomX) / static_cast<float>(RAND_MAX) * 2.0f - 1.0f);
-		theParticle->mPosition.y += y * (static_cast<float>(aCurrentRandomY) / static_cast<float>(RAND_MAX) * 2.0f - 1.0f);
-		aShakeCache.mSeed = aCurrentSeed;
-		aShakeCache.mRandomX = aCurrentRandomX;
-		aShakeCache.mRandomY = aCurrentRandomY;
-		aShakeCache.mValid = true;
-		break;
-	}
-	case ParticleFieldType::FIELD_CIRCLE:
+    case ParticleFieldType::FIELD_SHAKE: {
+        float aLastX = FloatTrackEvaluateFromLastTime(theParticleField->mX, theParticle->mParticleLastTimeValue, aInterpX);
+        float aLastY = FloatTrackEvaluateFromLastTime(theParticleField->mY, theParticle->mParticleLastTimeValue, aInterpY);
+
+        // Get the cache for this particle
+        PvzpParticleShakeCache& aShakeCache = mParticleSystem->mParticleHolder->GetShakeCache(theParticle);
+
+        // Undo last frame's shake (using cached values)
+        if (aShakeCache.mValid) {
+            theParticle->mPosition.x -= aLastX * (static_cast<float>(aShakeCache.mRandomX) / 2147483647.0f * 2.0f - 1.0f);
+            theParticle->mPosition.y -= aLastY * (static_cast<float>(aShakeCache.mRandomY) / 2147483647.0f * 2.0f - 1.0f);
+        }
+
+        // Generate new shake values (no reseeding, just get next random numbers)
+        const unsigned long aCurrentRandomX = sParticleRand.NextNoAssert();
+        const unsigned long aCurrentRandomY = sParticleRand.NextNoAssert();
+
+        // Apply current frame's shake
+        theParticle->mPosition.x += x * (static_cast<float>(aCurrentRandomX) / 2147483647.0f * 2.0f - 1.0f);
+        theParticle->mPosition.y += y * (static_cast<float>(aCurrentRandomY) / 2147483647.0f * 2.0f - 1.0f);
+
+        // Cache for next frame
+        aShakeCache.mRandomX = static_cast<int>(aCurrentRandomX);
+        aShakeCache.mRandomY = static_cast<int>(aCurrentRandomY);
+        aShakeCache.mValid = true;
+
+        break;
+    }
+    case ParticleFieldType::FIELD_CIRCLE:
 	{
 		SexyVector2 aToCenter = theParticle->mPosition - mSystemCenter;
 		SexyVector2 aMotion = aToCenter.Perp().Normalize();

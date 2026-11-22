@@ -4961,6 +4961,8 @@ void Plant::Die()
 			Reanimation* aPotReanim = mApp->ReanimationGet(aFlowerPot->mBodyReanimID);
 			aPotReanim->mAnimRate = RandRangeFloat(10.0f, 15.0f);
 		}
+
+        mBoard->UpdatePlantGridCache(this);
 	}
 }
 

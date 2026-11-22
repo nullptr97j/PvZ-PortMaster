@@ -140,7 +140,7 @@ struct VertexList
 		return mVerts[thePos];
 	}
 
-	int size() { return mSize; }
+	int size() const { return mSize; }
 	void clear() { mSize = 0; }
 };
 
