@@ -34,6 +34,7 @@
 #include "graphics/MemoryImage.h"
 #include <algorithm>
 #include <format>
+#include "PvzpProfiler.h"
 
 constexpr const int NO_BASE_POSE = -2;
 
@@ -570,6 +571,8 @@ void Reanimation::GetCurrentTransform(int theTrackIndex, ReanimatorTransform* th
 
 void Reanimation::GetTransformAtTime(int theTrackIndex, ReanimatorTransform* theTransform, ReanimatorFrameTime* theFrameTime)
 {
+    PROFILE_SCOPE("Reanimation::GetTransformAtTime");
+	
 	PVZP_ASSERT(theTrackIndex >= 0 && theTrackIndex < mDefinition->mTracks.count);
 	ReanimatorTrack* aTrack = &mDefinition->mTracks.tracks[theTrackIndex];
 	PVZP_ASSERT(aTrack->mTransforms.count == mDefinition->mTracks.tracks[0].mTransforms.count);
@@ -645,6 +648,8 @@ void Reanimation::ReanimBltMatrix(Graphics* g, Image* theImage, SexyMatrix3& the
 
 bool Reanimation::DrawTrack(Graphics* g, int theTrackIndex, [[maybe_unused]] int theRenderGroup, PvzpTriangleGroup* theTriangleGroup, ReanimatorFrameTime* theFrameTime)
 {
+	PROFILE_SCOPE("Reanimation::DrawTrack");
+	
 	ReanimatorTransform aTransform;
 	ReanimatorTrackInstance* aTrackInstance = &mTrackInstances[theTrackIndex];
 	GetCurrentTransform(theTrackIndex, &aTransform, theFrameTime);
@@ -926,6 +931,8 @@ void Reanimation::GetFrameTime(ReanimatorFrameTime* theFrameTime)
 
 void Reanimation::DrawRenderGroup(Graphics* g, int theRenderGroup)
 {
+	PROFILE_SCOPE("Reanimation::DrawRenderGroup");
+	
 	if (mDead)
 		return;
 	if (mDefinition->mTracks.count == 0)

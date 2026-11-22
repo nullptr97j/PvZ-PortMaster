@@ -26,6 +26,7 @@
 #include "LawnApp.h"
 #include "Common.h"
 #include "PvzpLib/PvzpCommon.h"
+#include "PvzpLib/PvzpProfiler.h"
 #include "Resources.h"
 #include "Lawn/LawnCommon.h"
 #include "Lawn/Board.h"
@@ -2301,6 +2302,8 @@ bool LawnApp::UpdateApp()
     mDeltaTime = std::clamp(elapsedSeconds.count(), 0.001f, 0.06667f); // Cap at ~60 FPS
     mLastFrameTime = currentFrameTime;
     // =========================================
+	
+    Sexy::PvzpProfiler::Instance().Update(mDeltaTime);
 
     bool updated = SexyAppBase::UpdateApp();
 

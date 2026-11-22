@@ -74,7 +74,7 @@ if [[ "$TSAN" == "1" ]]; then
     export TSAN_OPTIONS="suppressions=../out/tsan_suppressions.txt"
 fi
 
-perf record -g ./pvz-portable \
+./pvz-portable \
     -resdir="../$OUT_DIR/" \
     -savedir="../$OUT_DIR" \
     -cheat
