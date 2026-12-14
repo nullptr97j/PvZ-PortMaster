@@ -150,6 +150,9 @@ elseif(PVZP_PORTMASTER)
 	)
 	set(FMT_TEST OFF CACHE BOOL "" FORCE)
 	set(FMT_DOC OFF CACHE BOOL "" FORCE)
+	# Build fmt as static library to avoid dynamic linking to libfmt.so
+	set(FMT_SHARED OFF CACHE BOOL "" FORCE)
+	set(FMT_STATIC ON CACHE BOOL "" FORCE)
 	FetchContent_MakeAvailable(fmt)
 
 	# 2. Fetch SDL3
