@@ -8,7 +8,7 @@ This fork focuses on controller support, reduced memory usage, portability acros
 
 ## Features
 
-### Full controller support
+### Full Controller Support
 
 The port provides controller support throughout the game, including menus, gameplay, minigames, and the Zen Garden.
 
@@ -19,40 +19,47 @@ Two cursor modes are used depending on the current game context:
 
 The same system works in the Zen Garden, including when selecting plants that are not arranged on a conventional grid.
 
-### Controller layout
+### Controller Layout
 
 | Button       | Action                                                                                        |
 | --------------| -----------------------------------------------------------------------------------------------|
 | A            | Click/place plant                                                                             |
 | B            | Grab shovel/cancel shovel                                                                     |
-| X            | Whack a zombie in the minigame of the same name / pull the lever in the slot machine minigame |
+| X            | Whack a zombie in **Whack a Zombie** / pull the lever in **Slot Machine** minigame           |
 | Select       | Pause game                                                                                    |
 | DPAD         | Move virtual cursor                                                                           |
 | Any joystick | Move virtual cursor                                                                           |
-| L1           | Select previous seed packet                                                                   |
-| R1           | Select next seed packet                                                                       |
+| L1 / L2      | Select previous seed packet                                                                   |
+| R1 / R2      | Select next seed packet                                                                       |
 
 The X button is used for context-specific actions, such as whacking zombies in **Whack a Zombie** or pulling the lever in the **Slot Machine**.
 
-An in-game configuration menu provides additional options:
+### In-Game Controller Configuration
 
-* Cursor speed
-* Whether L3 toggles 2× speed
-* D-pad behavior: one input per tile or smooth movement
+An in-game **Controller Settings** menu (accessible from the Options screen via a controller icon button) provides:
+
+* **Sensitivity** — Adjust cursor movement speed (range: 0.5× to 2.0×)
+* **Smooth D-Pad** — Toggle between tile-snap (default) and smooth analog-style D-pad movement on the lawn
+* **L3 Fast Mode** — Toggle whether pressing L3 enables 2× game speed (fast-forward)
+
+Settings are persisted to the registry and restored on launch. A **Defaults** button resets all three options.
 
 ### Performance Optimizations
 
-* Several O(N*M) operations (such as Board::GetFlowerPotAt) have been changed by O(1) equivalents by using caches.
-
+* Several O(N×M) operations (such as `Board::GetFlowerPotAt`) have been changed to O(1) equivalents by using caches.
 * The slow C RNG calls have been replaced by fast PRNG calls. Especially for particle effects which used to consume a lot of CPU time.
+* `AutoCollectNearby` throttled to 20 Hz to reduce per-frame overhead.
+* Tangle Kelp targeting logic optimized from O(N) to O(1).
+- Link-Time Optimization (LTO) enabled in the PortMaster build for smaller binary size and better performance.
+- ARM64-specific compiler flags tuned for handheld SoCs (Cortex-A53/A55/A76).
 
-### Lightweight image loading
+### Lightweight Image Loading
 
 The original image loading implementation based on `libpng` and `libjpeg` was replaced with a lightweight `stb_image` implementation.
 
 This also enables memory-to-texture image loading, which is used by the custom controller cursor graphics.
 
-### Linux portability
+### Linux Portability
 
 The port targets the minimum common environment supported by the relevant Linux handheld devices.
 
@@ -60,7 +67,7 @@ During development, the upstream repository was brought up to date, which introd
 
 Where necessary, incompatible functionality was replaced with smaller implementations that remain compatible with the supported environment.
 
-### Debugging and sanitizers
+### Debugging and Sanitizers
 
 Development made extensive use of AddressSanitizer and ThreadSanitizer.
 
@@ -88,7 +95,7 @@ All Adventure Mode levels, Puzzle levels, and Survival levels have been tested.
 
 The Zen Garden and minigames have also been tested with the controller system.
 
-## Required game files
+## Required Game Files
 
 This project does **not** contain the original Plants vs. Zombies game assets.
 
@@ -101,7 +108,7 @@ properties/
 
 The port has currently been tested using the **Steam version of Plants vs. Zombies GOTY**.
 
-## Building locally
+## Building Locally
 
 A Linux build can be run using:
 
@@ -121,23 +128,45 @@ With Docker installed, it should be as simple as:
 ./docker_build.sh
 ```
 
-And then to install to a DarkOS device directly: (if you have any)
+And then to install to a DarkOS device directly (if you have any):
 
 ```bash
 ./send_darkos.sh
 ```
 
-Building hasn't been tested in other devices other than mine. So please feel free to let me know if there is any issues.
+The PortMaster team has tested the port across multiple devices and CFWs during the integration process. Please feel free to report any issues.
 
-## PortMaster integration
+### Build Configuration
+
+The PortMaster build (`build_portmaster.sh`) uses:
+
+- **Toolchain:** `docker-arm64.cmake` (aarch64-linux-gnu cross-compilation)
+- **Optimization:** `-O2` with safe fast-math flags (`-fno-math-errno -fno-trapping-math -freciprocal-math -ffp-contract=fast`)
+- **LTO:** `-flto=auto` with `-Wl,--gc-sections` for dead code elimination
+- **Flags:** `-DPVZP_PORTMASTER=ON -DLOW_MEMORY=ON` for reduced memory footprint
+- **Strip:** `aarch64-linux-gnu-strip` post-build
+
+## PortMaster Integration
 
 The project uses PortMaster tooling and packaging conventions to integrate with the existing ecosystem, including the required GPTK configuration.
+
+The `portmaster/` directory contains:
+- `PvzPortable.sh` — Launch script
+- `port.json` — PortMaster metadata (title, porter, description, genres, architecture)
+- `gameinfo.xml` — Game information
+- `README.md` — PortMaster-specific installation notes
+- `screenshot.png` — Store screenshot
+- `pvz_portable/PvzPortable.gptk` — GPTK (Glide Portability Toolkit) configuration
+- `pvz_portable/licenses/` — License files
+- `pvz_portable/libs.aarch64/` — ARM64 runtime libraries
 
 ## Acknowledgements
 
 A huge thank you to the **PortMaster community and maintainers** for testing the port across different devices and CFWs, reporting bugs, helping investigate compatibility issues, and providing guidance throughout the integration process.
 
 Without that testing and feedback, getting the port working reliably across such a wide range of Linux handhelds would have been considerably more difficult. Thank you all! :D
+
+Special thanks to **wszqkzqk** for the original [PvZ-Portable](https://github.com/wszqkzqk/PvZ-Portable) engine.
 
 ## Disclaimer
 
